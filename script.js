@@ -1,0 +1,1246 @@
+const KEY = "framequote_simple_v8";
+
+const DEFAULT = {
+    client: "",
+    studioName: "",
+    showTitle: true,
+    scheduleMode: "date",
+    headerMode: "logo",
+    headerText: "",
+    price: "",
+    priceNote: "",
+    logo: "",
+    days: [{ date: "", photo: 0, cine: 0, drone: 0 }],
+    items: [""],
+};
+
+function load() {
+    try {
+        const raw = localStorage.getItem(KEY);
+        if (!raw) return structuredClone(DEFAULT);
+        const parsed = JSON.parse(raw);
+        return {
+            ...structuredClone(DEFAULT),
+            ...parsed,
+            days: Array.isArray(parsed.days) ? parsed.days : [],
+            items: Array.isArray(parsed.items) ? parsed.items : [],
+        };
+    } catch {
+        return structuredClone(DEFAULT);
+    }
+}
+
+const state = load();
+const $ = (id) => document.getElementById(id);
+
+const layout = document.querySelector(".layout");
+const tabs = document.querySelectorAll(".tab");
+
+function save() {
+    try {
+        localStorage.setItem(KEY, JSON.stringify(state));
+    } catch { }
+}
+
+function updateTabIndicator(instant = false) {
+    const indicator = document.querySelector(".tab-indicator");
+    const activeTab = document.querySelector(".tab.is-active");
+    if (!indicator || !activeTab) return;
+    if (instant) {
+        indicator.classList.remove("is-ready");
+    }
+    indicator.style.width = `${activeTab.offsetWidth}px`;
+    indicator.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+    if (instant) {
+        // Force reflow before enabling smooth slide transitions
+        indicator.getBoundingClientRect();
+        indicator.classList.add("is-ready");
+    }
+}
+
+function setView(view) {
+    layout.dataset.view = view;
+    tabs.forEach((t) => t.classList.toggle("is-active", t.dataset.view === view));
+    updateTabIndicator();
+    render();
+    syncActionsHeight();
+    requestAnimationFrame(updateBottomBlur);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function isEdit() {
+    return layout.dataset.view === "edit";
+}
+
+function fmtPrice(val, fallback = "₹0") {
+    const clean = String(val ?? "").trim().replace(/^₹\s*/, "");
+    if (!clean) return fallback;
+    const numeric = clean.replace(/,/g, "");
+    if (/^\d+(\.\d+)?$/.test(numeric)) {
+        return `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(Number(numeric))}`;
+    }
+    return `₹${clean}`;
+}
+
+function plural(n, singular, pluralWord) {
+    return n <= 1 ? singular : pluralWord;
+}
+
+function nextDate(dateStr) {
+    if (!dateStr) return "";
+    const d = new Date(`${dateStr}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return "";
+    d.setDate(d.getDate() + 1);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+}
+
+const measureCanvas = document.createElement("canvas");
+
+function sizeToText(input, extraPx = 2, minPx = 12, fontWeight = null) {
+    if (!input) return;
+    const rawText = input.value || input.placeholder || "";
+    const style = getComputedStyle(input);
+    const text = style.textTransform === "uppercase" ? rawText.toUpperCase() : rawText;
+    const weight = fontWeight || style.fontWeight;
+    const ctx = measureCanvas.getContext("2d");
+    ctx.font = `${style.fontStyle} ${weight} ${style.fontSize} ${style.fontFamily}`;
+    const letterSpacing = parseFloat(style.letterSpacing) || 0;
+    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const spacingWidth = text.length > 0 ? letterSpacing * (text.length - 1) : 0;
+    const width = ctx.measureText(text).width + spacingWidth + padX + extraPx;
+    input.style.width = `${Math.max(minPx, Math.ceil(width))}px`;
+}
+
+function sizeClientInput(input) {
+    sizeToText(input, 2, 16);
+}
+
+function sizeHeaderTextInput(input) {
+    if (!input) return;
+    sizeToText(input, 2, 24, input.value ? null : "500");
+}
+
+function sizePriceNoteInput(input) {
+    sizeToText(input, 2, 20);
+}
+
+function sizeAllTextInputs() {
+    sizeHeaderTextInput($("headerTextInput"));
+    sizeClientInput($("clientName"));
+    sizePriceInput($("price"));
+    sizePriceNoteInput($("priceNote"));
+    sizeFooterInput($("studioName"));
+}
+
+function sizePriceInput(input) {
+    const text = input.value || input.placeholder || "0";
+    const style = getComputedStyle(input);
+    const ctx = measureCanvas.getContext("2d");
+    ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const width = ctx.measureText(text).width - text.length * 0.6;
+    input.style.width = `${Math.max(18, Math.ceil(width + 2))}px`;
+}
+
+function createDateMarkup(val) {
+    if (!val) {
+        return `
+      <span class="date-col-day">--</span>
+      <span class="date-col-month">DATE</span>
+    `;
+    }
+    const d = new Date(`${val}T00:00:00`);
+    if (Number.isNaN(d.getTime())) {
+        return `<span class="date-col-month">${val}</span>`;
+    }
+    const day = d.toLocaleDateString("en-GB", { day: "2-digit" });
+    const month = d.toLocaleDateString("en-GB", { month: "short" }).toUpperCase();
+    const year = d.getFullYear();
+    return `
+    <span class="date-col-day">${day}</span>
+    <span class="date-col-month">${month}</span>
+    <span class="date-col-year">${year}</span>
+  `;
+}
+
+function flipShift(selectors, mutate) {
+    const els = selectors.map((sel) => document.querySelector(sel)).filter(Boolean);
+    const before = els.map((el) => el.getBoundingClientRect().top);
+    mutate();
+    els.forEach((el, idx) => {
+        const after = el.getBoundingClientRect().top;
+        const delta = before[idx] - after;
+        if (Math.abs(delta) < 0.5) return;
+        el.style.transition = "none";
+        el.style.transform = `translateY(${delta}px)`;
+        // Force reflow so transition plays from delta back to 0
+        el.getBoundingClientRect();
+        el.style.transition = "transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)";
+        el.style.transform = "translateY(0)";
+        const clear = () => {
+            el.style.transition = "";
+            el.style.transform = "";
+            el.removeEventListener("transitionend", clear);
+        };
+        el.addEventListener("transitionend", clear);
+    });
+}
+
+function updateEditDayMeta() {
+    const list = $("daysEditList");
+    if (!list) return;
+    const isDayMode = state.scheduleMode === "day";
+    const activeItems = Array.from(list.children).filter(
+        (el) => !el.classList.contains("is-collapsed")
+    );
+    activeItems.forEach((item, idx) => {
+        const del = item.querySelector(".mini-del");
+        if (del) del.disabled = state.days.length <= 1;
+        if (isDayMode) {
+            const num = item.querySelector(".date-col-day");
+            if (num) num.textContent = String(idx + 1);
+        }
+    });
+}
+
+function buildEditDayItem(day, idx, startCollapsed = false) {
+    const isDayMode = state.scheduleMode === "day";
+
+    const item = document.createElement("div");
+    item.className = startCollapsed ? "shoot-item is-collapsed" : "shoot-item";
+
+    const clip = document.createElement("div");
+    clip.className = "shoot-item-inner";
+
+    const rowEl = document.createElement("div");
+    rowEl.className = "shoot-row-edit";
+
+    // Date / Day cell
+    const dateCell = document.createElement("div");
+    dateCell.className = "shoot-date-cell-edit";
+
+    const label = document.createElement("label");
+    label.className = "date-tap";
+
+    const dateCol = document.createElement("div");
+    dateCol.className = "date-col";
+    if (isDayMode) {
+        dateCol.innerHTML = `
+            <span class="date-col-month">DAY</span>
+            <span class="date-col-day">${idx + 1}</span>
+        `;
+    } else {
+        dateCol.innerHTML = createDateMarkup(day.date);
+    }
+    label.appendChild(dateCol);
+
+    if (!isDayMode) {
+        const picker = document.createElement("input");
+        picker.type = "date";
+        picker.className = "date-hidden-input";
+        picker.value = day.date || "";
+        picker.tabIndex = -1;
+        picker.setAttribute("aria-label", `Event date ${idx + 1}`);
+        const updateDate = (e) => {
+            day.date = e.target.value;
+            dateCol.innerHTML = createDateMarkup(day.date);
+            save();
+        };
+        picker.addEventListener("input", updateDate);
+        picker.addEventListener("change", updateDate);
+        label.appendChild(picker);
+
+        label.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (typeof picker.showPicker === "function") {
+                try {
+                    picker.showPicker();
+                } catch {
+                    picker.focus();
+                    picker.click();
+                }
+            } else {
+                picker.focus();
+                picker.click();
+            }
+        });
+    } else {
+        label.style.cursor = "default";
+    }
+
+    dateCell.appendChild(label);
+
+    // Crew cell
+    const crewCell = document.createElement("div");
+    crewCell.className = "shoot-crew-cell-edit";
+
+    const inner = document.createElement("div");
+    inner.className = "crew-cell-inner";
+
+    const lines = document.createElement("div");
+    lines.className = "crew-lines";
+
+    const addCrewLine = (key, singular, pluralWord) => {
+        const count = Math.max(0, Number(day[key]) || 0);
+        const row = document.createElement("div");
+        row.className = count === 0 ? "pv-count-row is-zero" : "pv-count-row";
+
+        const txt = document.createElement("span");
+        txt.textContent = plural(count, singular, pluralWord);
+
+        const ctrls = document.createElement("span");
+        ctrls.className = "inline-steppers";
+
+        const val = document.createElement("span");
+        val.className = "inline-count";
+        val.textContent = count;
+
+        const updateCount = (next) => {
+            day[key] = Math.max(0, next);
+            val.textContent = day[key];
+            txt.textContent = plural(day[key], singular, pluralWord);
+            row.classList.toggle("is-zero", day[key] === 0);
+            save();
+        };
+
+        const dec = document.createElement("button");
+        dec.type = "button";
+        dec.className = "mini-btn";
+        dec.textContent = "−";
+        dec.setAttribute("aria-label", `Decrease ${singular}`);
+        dec.addEventListener("click", () => updateCount((Number(day[key]) || 0) - 1));
+
+        const inc = document.createElement("button");
+        inc.type = "button";
+        inc.className = "mini-btn";
+        inc.textContent = "+";
+        inc.setAttribute("aria-label", `Increase ${singular}`);
+        inc.addEventListener("click", () => updateCount((Number(day[key]) || 0) + 1));
+
+        ctrls.append(dec, val, inc);
+        row.append(ctrls, txt);
+        lines.appendChild(row);
+    };
+
+    addCrewLine("photo", "Photographer", "Photographers");
+    addCrewLine("cine", "Cinematographer", "Cinematographers");
+    addCrewLine("drone", "Drone", "Drones");
+
+    inner.appendChild(lines);
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "mini-del";
+    del.innerHTML = "&times;";
+    del.disabled = state.days.length <= 1;
+    del.setAttribute("aria-label", "Remove event day");
+    del.addEventListener("click", () => {
+        if (state.days.length <= 1 || item.classList.contains("is-collapsed")) return;
+        const removeIdx = state.days.indexOf(day);
+        if (removeIdx === -1) return;
+
+        state.days.splice(removeIdx, 1);
+        save();
+
+        // Exact reverse of the appearing animation: grid-template-rows 1fr -> 0fr + fade + lift
+        item.classList.add("is-collapsed");
+        updateEditDayMeta();
+
+        let removed = false;
+        const finish = (e) => {
+            if (e && (e.target !== item || e.propertyName !== "grid-template-rows")) return;
+            if (removed) return;
+            removed = true;
+            item.removeEventListener("transitionend", finish);
+            item.remove();
+            updateEditDayMeta();
+        };
+        item.addEventListener("transitionend", finish);
+        setTimeout(() => finish(), 340);
+    });
+    inner.appendChild(del);
+
+    crewCell.appendChild(inner);
+    rowEl.append(dateCell, crewCell);
+    clip.appendChild(rowEl);
+    item.appendChild(clip);
+
+    return item;
+}
+
+function renderDays(animateLast = false) {
+    const tbody = $("daysBody");
+    const editList = $("daysEditList");
+    const editing = isEdit();
+    const isDayMode = state.scheduleMode === "day";
+
+    document.querySelectorAll('input[name="scheduleMode"]').forEach((radio) => {
+        radio.checked = radio.value === (isDayMode ? "day" : "date");
+    });
+
+    if (editing && editList) {
+        $("pvShootingSection").hidden = false;
+        editList.innerHTML = "";
+        state.days.forEach((day, i) => {
+            const isNew = animateLast && i === state.days.length - 1;
+            const item = buildEditDayItem(day, i, isNew);
+            editList.appendChild(item);
+            if (isNew) {
+                // Force reflow so 0fr -> 1fr expands smoothly
+                item.getBoundingClientRect();
+                item.classList.remove("is-collapsed");
+            }
+        });
+        return;
+    }
+
+    tbody.innerHTML = "";
+    const daysToRender = state.days
+        .map((day, i) => ({ day, i }))
+        .filter(({ day }) =>
+            (Number(day.photo) || 0) > 0 ||
+            (Number(day.cine) || 0) > 0 ||
+            (Number(day.drone) || 0) > 0
+        );
+
+    $("pvShootingSection").hidden = daysToRender.length === 0;
+
+    daysToRender.forEach(({ day }, visibleIdx) => {
+        const tr = document.createElement("tr");
+
+        const tdDate = document.createElement("td");
+        tdDate.className = "td-date-cell";
+
+        const label = document.createElement("div");
+        label.className = "date-tap";
+
+        const dateCol = document.createElement("div");
+        dateCol.className = "date-col";
+        if (isDayMode) {
+            dateCol.innerHTML = `
+                <span class="date-col-month">DAY</span>
+                <span class="date-col-day">${visibleIdx + 1}</span>
+            `;
+        } else {
+            dateCol.innerHTML = createDateMarkup(day.date);
+        }
+        label.appendChild(dateCol);
+        tdDate.appendChild(label);
+
+        const tdCrew = document.createElement("td");
+        tdCrew.className = "td-crew-cell";
+
+        const inner = document.createElement("div");
+        inner.className = "crew-cell-inner";
+
+        const lines = document.createElement("div");
+        lines.className = "crew-lines";
+
+        const addCrewLine = (key, singular, pluralWord) => {
+            const count = Math.max(0, Number(day[key]) || 0);
+            if (count === 0) return;
+
+            const row = document.createElement("div");
+            row.className = "pv-count-row";
+
+            const txt = document.createElement("span");
+            txt.textContent = `${count} ${plural(count, singular, pluralWord)}`;
+            row.appendChild(txt);
+            lines.appendChild(row);
+        };
+
+        addCrewLine("photo", "Photographer", "Photographers");
+        addCrewLine("cine", "Cinematographer", "Cinematographers");
+        addCrewLine("drone", "Drone", "Drones");
+
+        inner.appendChild(lines);
+        tdCrew.appendChild(inner);
+
+        const leftSpacer = document.createElement("td");
+        leftSpacer.className = "td-spacer";
+        const rightSpacer = document.createElement("td");
+        rightSpacer.className = "td-spacer";
+        tr.append(leftSpacer, tdDate, tdCrew, rightSpacer);
+        tbody.appendChild(tr);
+    });
+}
+
+function updateEditDeliverableMeta() {
+    const ul = $("pvItems");
+    if (!ul) return;
+    const activeItems = Array.from(ul.children).filter(
+        (el) => !el.classList.contains("is-collapsed")
+    );
+    activeItems.forEach((li) => {
+        const del = li.querySelector(".mini-del");
+        if (del) del.disabled = state.items.length <= 1;
+    });
+}
+
+function getActiveDelivIndex(ul, li) {
+    return Array.from(ul.children)
+        .filter((el) => !el.classList.contains("is-collapsed"))
+        .indexOf(li);
+}
+
+function buildEditDeliverableItem(ul, text, startCollapsed = false) {
+    const li = document.createElement("li");
+    li.className = startCollapsed ? "deliv-item is-collapsed" : "deliv-item";
+
+    const clip = document.createElement("div");
+    clip.className = "deliv-item-inner";
+
+    const row = document.createElement("div");
+    row.className = "deliv-row";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "deliv-inline-input";
+    input.placeholder = "Add a new item";
+    input.value = text;
+    input.addEventListener("input", (e) => {
+        const idx = getActiveDelivIndex(ul, li);
+        if (idx !== -1) {
+            state.items[idx] = e.target.value;
+            save();
+        }
+    });
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "mini-del";
+    del.innerHTML = "&times;";
+    del.disabled = state.items.length <= 1;
+    del.setAttribute("aria-label", "Remove deliverable");
+    del.addEventListener("click", () => {
+        if (state.items.length <= 1 || li.classList.contains("is-collapsed")) return;
+        const idx = getActiveDelivIndex(ul, li);
+        if (idx === -1) return;
+
+        state.items.splice(idx, 1);
+        save();
+
+        // Exact smooth collapse matching the appearing animation (zero snap/jerk)
+        li.classList.add("is-collapsed");
+        updateEditDeliverableMeta();
+
+        let removed = false;
+        const finish = (e) => {
+            if (e && (e.target !== li || e.propertyName !== "grid-template-rows")) return;
+            if (removed) return;
+            removed = true;
+            li.removeEventListener("transitionend", finish);
+            li.remove();
+            updateEditDeliverableMeta();
+        };
+        li.addEventListener("transitionend", finish);
+        setTimeout(() => finish(), 340);
+    });
+
+    row.append(input, del);
+    clip.appendChild(row);
+    li.appendChild(clip);
+    return li;
+}
+
+function renderDeliverables(animateLast = false) {
+    const ul = $("pvItems");
+    ul.innerHTML = "";
+    const editing = isEdit();
+
+    const visibleCount = state.items.filter((s) => s.trim()).length;
+    $("pvDeliverablesSection").hidden = !editing && visibleCount === 0;
+
+    state.items.forEach((text, i) => {
+        if (!editing && !text.trim()) return;
+
+        if (editing) {
+            const isNew = animateLast && i === state.items.length - 1;
+            const li = buildEditDeliverableItem(ul, text, isNew);
+            ul.appendChild(li);
+            if (isNew) {
+                li.getBoundingClientRect();
+                li.classList.remove("is-collapsed");
+            }
+            return;
+        }
+
+        const li = document.createElement("li");
+        const body = document.createElement("span");
+        body.className = "deliv-text";
+        text.trim().split(/(\([^)]*\))/g).forEach((part) => {
+            if (!part) return;
+            if (part.startsWith("(") && part.endsWith(")")) {
+                const note = document.createElement("span");
+                note.className = "deliv-note";
+                note.textContent = part;
+                body.appendChild(note);
+            } else {
+                body.appendChild(document.createTextNode(part));
+            }
+        });
+        li.appendChild(body);
+        ul.appendChild(li);
+    });
+}
+
+function renderLogo() {
+    const editing = isEdit();
+    const isTextMode = state.headerMode === "text";
+    const src = state.logo || "";
+    const hasLogo = Boolean(src);
+    const headerText = (state.headerText || "").trim();
+    const hasText = Boolean(headerText);
+
+    document.querySelectorAll('input[name="headerMode"]').forEach((radio) => {
+        radio.checked = radio.value === (isTextMode ? "text" : "logo");
+    });
+
+    const hasPreviewContent = isTextMode ? hasText : hasLogo;
+    $("logoSection").hidden = !editing && !hasPreviewContent;
+
+    // Preview elements (strictly one or the other)
+    $("pvLogo").hidden = isTextMode || !hasLogo;
+    $("pvHeaderText").hidden = !isTextMode || !hasText;
+    $("pvHeaderText").textContent = headerText;
+
+    // Edit elements
+    $("logoEditorWrap").hidden = isTextMode;
+    $("headerTextInput").hidden = !isTextMode;
+    $("headerTextInput").value = state.headerText || "";
+
+    $("logoThumb").hidden = !hasLogo;
+    $("logoPlaceholder").hidden = hasLogo;
+    $("removeLogoBtn").hidden = !hasLogo;
+
+    if (hasLogo) {
+        $("pvLogo").src = src;
+        $("logoThumb").src = src;
+    } else {
+        $("pvLogo").removeAttribute("src");
+        $("logoThumb").removeAttribute("src");
+    }
+}
+
+function trimAndResizeLogo(dataUrl, maxWidth = 720) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const w = img.naturalWidth || img.width;
+                const h = img.naturalHeight || img.height;
+                const srcCanvas = document.createElement("canvas");
+                srcCanvas.width = w;
+                srcCanvas.height = h;
+                const srcCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
+                srcCtx.drawImage(img, 0, 0);
+
+                const pixels = srcCtx.getImageData(0, 0, w, h).data;
+                let minX = w, minY = h, maxX = -1, maxY = -1;
+
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const alpha = pixels[(y * w + x) * 4 + 3];
+                        if (alpha > 8) {
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+
+                const cropX = maxX >= minX ? minX : 0;
+                const cropY = maxY >= minY ? minY : 0;
+                const cropW = maxX >= minX ? maxX - minX + 1 : w;
+                const cropH = maxY >= minY ? maxY - minY + 1 : h;
+
+                const scale = Math.min(1, maxWidth / cropW);
+                const outCanvas = document.createElement("canvas");
+                outCanvas.width = Math.max(1, Math.round(cropW * scale));
+                outCanvas.height = Math.max(1, Math.round(cropH * scale));
+                outCanvas
+                    .getContext("2d")
+                    .drawImage(srcCanvas, cropX, cropY, cropW, cropH, 0, 0, outCanvas.width, outCanvas.height);
+
+                resolve(outCanvas.toDataURL("image/png"));
+            } catch {
+                resolve(dataUrl);
+            }
+        };
+        img.onerror = reject;
+        img.src = dataUrl;
+    });
+}
+
+function resizeLogoFile(file, maxWidth = 720) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+            trimAndResizeLogo(reader.result, maxWidth).then(resolve, reject);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+function shouldShowTitle() {
+    return Boolean(state.client.trim());
+}
+
+function fmtPriceNumber(val) {
+    const clean = String(val ?? "").replace(/^₹\s*/, "").replace(/,/g, "").trim();
+    if (!clean) return "";
+    if (!/^\d*(\.\d*)?$/.test(clean)) return clean;
+    const [intPart, decPart] = clean.split(".");
+    const formattedInt = intPart ? new Intl.NumberFormat("en-IN").format(Number(intPart)) : "";
+    return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+}
+
+function renderHeaderAndPrice() {
+    $("pvTitleLine").hidden = !shouldShowTitle();
+    $("pvClient").textContent = state.client.trim();
+    $("clientName").value = state.client;
+    sizeClientInput($("clientName"));
+
+    $("pvPrice").textContent = fmtPrice(state.price);
+    $("price").value = fmtPriceNumber(state.price);
+    sizePriceInput($("price"));
+
+    const noteText = (state.priceNote || "").trim();
+    $("pvPriceNote").hidden = !noteText;
+    $("pvPriceNote").textContent = noteText;
+    $("priceNote").value = state.priceNote || "";
+    sizePriceNoteInput($("priceNote"));
+}
+
+function sizeFooterInput(input) {
+    sizeToText(input, 2, 20);
+}
+
+function renderFooter() {
+    const name = (state.studioName || "").trim();
+    $("pvFooter").textContent = name;
+    $("pvFooter").hidden = false;
+    $("pvFooterWrap").hidden = false;
+    $("studioName").value = state.studioName || "";
+    sizeFooterInput($("studioName"));
+}
+
+function render() {
+    renderHeaderAndPrice();
+    renderDays();
+    renderDeliverables();
+    renderLogo();
+    renderFooter();
+    sizeAllTextInputs();
+}
+
+// Events
+document.querySelectorAll('input[name="headerMode"]').forEach((radio) => {
+    radio.addEventListener("change", (e) => {
+        if (!e.target.checked) return;
+        state.headerMode = e.target.value;
+        save();
+        renderLogo();
+        if (state.headerMode === "text") {
+            sizeHeaderTextInput($("headerTextInput"));
+            $("headerTextInput").focus();
+        }
+    });
+});
+
+$("headerTextInput").addEventListener("input", (e) => {
+    state.headerText = e.target.value;
+    sizeHeaderTextInput(e.target);
+    $("pvHeaderText").textContent = state.headerText.trim();
+    save();
+});
+
+$("studioName").addEventListener("input", (e) => {
+    state.studioName = e.target.value;
+    sizeFooterInput(e.target);
+    const name = state.studioName.trim();
+    $("pvFooter").textContent = name;
+    $("pvFooter").hidden = false;
+    $("pvFooterWrap").hidden = false;
+    save();
+});
+
+$("clientName").addEventListener("input", (e) => {
+    state.client = e.target.value;
+    $("pvTitleLine").hidden = !shouldShowTitle();
+    $("pvClient").textContent = state.client.trim();
+    sizeClientInput(e.target);
+    save();
+});
+
+$("price").addEventListener("input", (e) => {
+    const input = e.target;
+    const raw = input.value;
+    const caret = input.selectionStart ?? raw.length;
+    const digitsBefore = raw.slice(0, caret).replace(/[^\d.]/g, "").length;
+
+    const formatted = fmtPriceNumber(raw);
+    input.value = formatted;
+    state.price = formatted;
+
+    // Restore cursor after the same number of digits/dots
+    if (document.activeElement === input) {
+        let count = 0;
+        let nextPos = 0;
+        for (; nextPos < formatted.length && count < digitsBefore; nextPos++) {
+            if (/[\d.]/.test(formatted[nextPos])) count++;
+        }
+        try {
+            input.setSelectionRange(nextPos, nextPos);
+        } catch {}
+    }
+
+    sizePriceInput(input);
+    $("pvPrice").textContent = fmtPrice(state.price);
+    save();
+});
+
+$("priceNote").addEventListener("input", (e) => {
+    state.priceNote = e.target.value;
+    sizePriceNoteInput(e.target);
+    const noteText = state.priceNote.trim();
+    $("pvPriceNote").hidden = !noteText;
+    $("pvPriceNote").textContent = noteText;
+    save();
+});
+
+document.querySelectorAll('input[name="scheduleMode"]').forEach((radio) => {
+    radio.addEventListener("change", (e) => {
+        if (!e.target.checked) return;
+        state.scheduleMode = e.target.value;
+        save();
+        renderDays();
+    });
+});
+
+$("addEventDayBtn").addEventListener("click", () => {
+    const last = state.days[state.days.length - 1];
+    const newDay = {
+        date: last?.date ? nextDate(last.date) : "",
+        photo: 0,
+        cine: 0,
+        drone: 0,
+    };
+    state.days.push(newDay);
+    save();
+
+    const editList = $("daysEditList");
+    if (isEdit() && editList) {
+        const item = buildEditDayItem(newDay, state.days.length - 1, true);
+        editList.appendChild(item);
+        updateEditDayMeta();
+        // Force reflow so 0fr -> 1fr expands smoothly
+        item.getBoundingClientRect();
+        item.classList.remove("is-collapsed");
+    } else {
+        renderDays(true);
+    }
+});
+
+function getDocumentTop(el) {
+    let top = 0;
+    let node = el;
+    while (node) {
+        top += node.offsetTop;
+        node = node.offsetParent;
+    }
+    return top;
+}
+
+function scrollDeliverableOnce(el) {
+    if (!el || document.activeElement !== el) return;
+    const vv = window.visualViewport;
+    const viewTop = vv ? vv.offsetTop : 0;
+    const viewHeight = vv ? vv.height : window.innerHeight;
+    const headerClearance = 80; // 64px sticky header + breathing room
+    const bottomClearance = 96; // clearance above keyboard / floating action bar
+
+    const visibleTop = headerClearance;
+    const visibleBottom = viewHeight - bottomClearance;
+    const docTop = getDocumentTop(el);
+    const relTop = docTop - (window.scrollY + viewTop);
+    const relBottom = relTop + el.offsetHeight;
+
+    if (relBottom <= visibleBottom && relTop >= visibleTop) return;
+
+    const targetRelTop = visibleTop + Math.max(0, (visibleBottom - visibleTop) * 0.45);
+    const targetScrollY = Math.max(0, window.scrollY + (relTop - targetRelTop));
+    if (Math.abs(targetScrollY - window.scrollY) < 8) return;
+
+    // Give the page just enough temporary room to reach targetScrollY in one smooth glide
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    if (targetScrollY > maxScroll) {
+        const extra = Math.ceil(targetScrollY - maxScroll + 24);
+        const currentPad = parseFloat(document.body.style.paddingBottom) || 0;
+        if (extra > currentPad) {
+            document.body.style.paddingBottom = `${extra}px`;
+        }
+    }
+
+    window.scrollTo({ top: targetScrollY, behavior: "smooth" });
+}
+
+function focusNewDeliverable(input) {
+    if (!input) return;
+    const vv = window.visualViewport;
+    const keyboardAlreadyOpen = Boolean(vv && window.innerHeight - vv.height > 80);
+
+    // Focus synchronously inside the tap gesture so mobile keyboards open cleanly without native jump
+    input.focus({ preventScroll: true });
+
+    let scrolled = false;
+    let settleTimer = null;
+
+    const runOnce = () => {
+        if (scrolled) return;
+        scrolled = true;
+        if (settleTimer) clearTimeout(settleTimer);
+        if (vv) vv.removeEventListener("resize", onVvResize);
+        scrollDeliverableOnce(input);
+    };
+
+    const onVvResize = () => {
+        if (scrolled) return;
+        // Wait for keyboard slide animation to finish resizing before scrolling once
+        if (settleTimer) clearTimeout(settleTimer);
+        settleTimer = setTimeout(runOnce, 90);
+    };
+
+    const cleanup = () => {
+        if (settleTimer) clearTimeout(settleTimer);
+        if (vv) vv.removeEventListener("resize", onVvResize);
+        document.body.style.paddingBottom = "";
+        input.removeEventListener("blur", cleanup);
+    };
+
+    input.addEventListener("blur", cleanup);
+
+    if (keyboardAlreadyOpen) {
+        // Keyboard is already visible — perform one immediate smooth scroll using transform-free offset
+        settleTimer = setTimeout(runOnce, 20);
+    } else if (vv) {
+        vv.addEventListener("resize", onVvResize);
+        // Fallback if visualViewport doesn't fire resize on this browser
+        settleTimer = setTimeout(runOnce, 380);
+    } else {
+        settleTimer = setTimeout(runOnce, 340);
+    }
+}
+
+$("addItemBtn").addEventListener("click", () => {
+    state.items.push("");
+    save();
+
+    const ul = $("pvItems");
+    if (isEdit() && ul) {
+        const li = buildEditDeliverableItem(ul, "", true);
+        ul.appendChild(li);
+        updateEditDeliverableMeta();
+        li.getBoundingClientRect();
+        li.classList.remove("is-collapsed");
+        const input = li.querySelector("input");
+        focusNewDeliverable(input);
+    } else {
+        renderDeliverables(true);
+        const last = $("pvItems").querySelector("li:last-child input");
+        focusNewDeliverable(last);
+    }
+});
+
+$("logoInput").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+        state.logo = await resizeLogoFile(file);
+        save();
+        renderLogo();
+    } catch { }
+    e.target.value = "";
+});
+
+$("removeLogoBtn").addEventListener("click", () => {
+    state.logo = "";
+    save();
+    renderLogo();
+});
+
+tabs.forEach((t) => t.addEventListener("click", () => setView(t.dataset.view)));
+
+const MANDALA_URL = "https://ik.imagekit.io/d3ycnoiwd/PrantikWebsite/mandala-white.png";
+
+function makeTintedMandalaDataUrl(url, color = "#b59049", opacity = 0.22, rotateDeg = 22.5) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+            try {
+                const size = Math.min(1200, Math.max(img.width, img.height, 900));
+                const canvas = document.createElement("canvas");
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext("2d");
+                ctx.save();
+                ctx.translate(size / 2, size / 2);
+                ctx.rotate((rotateDeg * Math.PI) / 180);
+                ctx.drawImage(img, -size / 2, -size / 2, size, size);
+                ctx.restore();
+                ctx.globalCompositeOperation = "source-in";
+                ctx.globalAlpha = opacity;
+                ctx.fillStyle = color;
+                ctx.fillRect(0, 0, size, size);
+                resolve(canvas.toDataURL("image/png"));
+            } catch {
+                resolve("");
+            }
+        };
+        img.onerror = () => resolve("");
+        img.src = url;
+    });
+}
+
+async function downloadMobilePdf() {
+    const btn = $("printBtn");
+    const originalHtml = btn.innerHTML;
+
+    if (typeof window.html2canvas !== "function" || !window.jspdf?.jsPDF) {
+        window.print();
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Generating PDF...";
+
+    const prevView = layout.dataset.view;
+    if (prevView !== "preview") {
+        layout.dataset.view = "preview";
+        render();
+    }
+
+    let frame = null;
+    try {
+        if (document.fonts?.ready) await document.fonts.ready;
+
+        // Build off-screen mobile-width poster matching the exact preview look
+        frame = document.createElement("div");
+        frame.style.position = "fixed";
+        frame.style.left = "-99999px";
+        frame.style.top = "0";
+        frame.style.width = "390px";
+        frame.style.padding = "0 20px 88px";
+        frame.style.boxSizing = "border-box";
+        frame.style.overflow = "hidden";
+        frame.style.borderBottom = "0";
+        frame.style.background =
+            "radial-gradient(circle at 85% 8%, rgba(201, 162, 90, 0.14), transparent 46%), #fbf8f1";
+        frame.style.color = "#2b211a";
+        frame.style.fontFamily = '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+
+        // Bottom-center anchored rotated gold mandala (pre-tinted on canvas so html2canvas renders it crisply)
+        const mandalaData = await makeTintedMandalaDataUrl(MANDALA_URL, "#b59049", 0.52);
+        if (mandalaData) {
+            const mImg = document.createElement("img");
+            mImg.src = mandalaData;
+            mImg.alt = "";
+            mImg.style.position = "absolute";
+            mImg.style.bottom = "-226px";
+            mImg.style.left = "45px";
+            mImg.style.width = "300px";
+            mImg.style.height = "300px";
+            mImg.style.objectFit = "contain";
+            mImg.style.pointerEvents = "none";
+            mImg.style.zIndex = "0";
+            frame.appendChild(mImg);
+        }
+
+        // Clone the clean preview sheet inside the mobile poster frame
+        const sheetClone = $("sheet").cloneNode(true);
+        sheetClone.removeAttribute("id");
+        sheetClone.style.position = "relative";
+        sheetClone.style.zIndex = "1";
+        sheetClone.style.padding = "0";
+        sheetClone.style.borderBottom = "0";
+        sheetClone.style.overflow = "visible";
+        const cloneArch = sheetClone.querySelector(".gate-arch");
+        if (cloneArch) {
+            cloneArch.style.width = "calc(100% + 40px)";
+            cloneArch.style.margin = "0 -20px -44px";
+        }
+        sheetClone.querySelectorAll(".edit-only, .no-print, .mandala-wrap").forEach((el) => el.remove());
+        sheetClone.querySelectorAll(".preview-only").forEach((el) => {
+            if (el.id === "pvTitleLine" && !shouldShowTitle()) return;
+            if (el.id === "pvPriceNote" && !(state.priceNote || "").trim()) return;
+            if (el.id === "pvLogo" && (state.headerMode === "text" || !state.logo)) return;
+            if (el.id === "pvHeaderText" && (state.headerMode !== "text" || !(state.headerText || "").trim())) return;
+            if (el.tagName === "SPAN" || el.tagName === "STRONG") {
+                el.style.display = "inline-block";
+            } else if (el.tagName === "TABLE") {
+                el.style.display = "table";
+            } else if (el.tagName === "IMG") {
+                el.style.display = "block";
+            } else {
+                el.style.display = "block";
+            }
+        });
+        // Ensure title matches mobile preview scale cleanly inside 390px
+        const cloneTitle = sheetClone.querySelector(".sheet-client");
+        if (cloneTitle) {
+            cloneTitle.style.fontSize = "20px";
+            cloneTitle.style.lineHeight = "1.2";
+        }
+        const cloneFinalPrice = sheetClone.querySelector("#pvPrice");
+        if (cloneFinalPrice) {
+            cloneFinalPrice.style.fontSize = "38px";
+        }
+
+        frame.appendChild(sheetClone);
+        document.body.appendChild(frame);
+
+        const canvas = await window.html2canvas(frame, {
+            scale: 4,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: "#fbf8f1",
+            width: 390,
+            windowWidth: 390,
+        });
+
+        // Prefer lossless HD PNG if under 4.5 MB; otherwise use high-quality JPEG (no double compression)
+        const maxDataLen = 4.5 * 1024 * 1024 * 1.33; // ~4.5 MB decoded bytes
+        let format = "PNG";
+        let imgData = canvas.toDataURL("image/png");
+        if (imgData.length > maxDataLen) {
+            format = "JPEG";
+            let quality = 0.95;
+            imgData = canvas.toDataURL("image/jpeg", quality);
+            while (imgData.length > maxDataLen && quality > 0.72) {
+                quality -= 0.05;
+                imgData = canvas.toDataURL("image/jpeg", quality);
+            }
+        }
+
+        const pdfWidth = 390;
+        const pdfHeight = Math.round((canvas.height / canvas.width) * pdfWidth);
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+            orientation: pdfHeight >= pdfWidth ? "portrait" : "landscape",
+            unit: "pt",
+            format: [pdfWidth, pdfHeight],
+            compress: true,
+        });
+
+        pdf.addImage(imgData, format, 0, 0, pdfWidth, pdfHeight, undefined, "FAST");
+
+        const safeName = (state.client.trim() || "Client")
+            .replace(/[^a-z0-9]+/gi, "-")
+            .replace(/^-|-$/g, "");
+        pdf.save(`Quotation-${safeName || "Client"}.pdf`);
+    } catch (err) {
+        console.error("PDF export failed:", err);
+        window.print();
+    } finally {
+        if (frame) frame.remove();
+        if (prevView !== "preview") {
+            layout.dataset.view = prevView;
+            render();
+        }
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+    }
+}
+
+$("printBtn").addEventListener("click", downloadMobilePdf);
+
+$("resetBtn").addEventListener("click", () => {
+    if (!confirm("Reset all fields?")) return;
+    Object.assign(state, structuredClone(DEFAULT));
+    save();
+    render();
+});
+
+let viewBeforePrint = null;
+window.addEventListener("beforeprint", () => {
+    viewBeforePrint = layout.dataset.view;
+    if (viewBeforePrint !== "preview") {
+        layout.dataset.view = "preview";
+        render();
+    }
+});
+window.addEventListener("afterprint", () => {
+    if (viewBeforePrint && viewBeforePrint !== "preview") {
+        layout.dataset.view = viewBeforePrint;
+        render();
+    }
+    viewBeforePrint = null;
+});
+
+function syncActionsHeight() {
+    const app = document.querySelector(".app");
+    const actions = document.querySelector(".actions");
+    if (!app || !actions) return;
+    if (isEdit()) {
+        app.style.removeProperty("--actions-height");
+        return;
+    }
+    const h = actions.getBoundingClientRect().height;
+    if (h > 0) {
+        app.style.setProperty("--actions-height", `${Math.round(h)}px`);
+    }
+}
+
+function updateBottomBlur() {
+    const blur = document.querySelector(".bottom-blur");
+    if (!blur) return;
+    const distanceFromBottom =
+        document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+    blur.classList.toggle("is-hidden", distanceFromBottom <= 28);
+}
+
+window.addEventListener("scroll", updateBottomBlur, { passive: true });
+window.addEventListener("resize", () => {
+    updateTabIndicator(true);
+    sizeAllTextInputs();
+    syncActionsHeight();
+    updateBottomBlur();
+}, { passive: true });
+
+render();
+updateTabIndicator(true);
+syncActionsHeight();
+requestAnimationFrame(() => {
+    updateTabIndicator(true);
+    sizeAllTextInputs();
+    syncActionsHeight();
+    updateBottomBlur();
+});
+
+if (document.fonts?.ready) {
+    document.fonts.ready.then(() => {
+        sizeAllTextInputs();
+        updateTabIndicator(true);
+        syncActionsHeight();
+        updateBottomBlur();
+    });
+}
+
+// Auto-trim any transparent padding on an already-saved PNG logo (runs once on boot)
+if (state.logo) {
+    trimAndResizeLogo(state.logo, 720)
+        .then((trimmed) => {
+            if (trimmed && trimmed !== state.logo) {
+                state.logo = trimmed;
+                save();
+                renderLogo();
+            }
+        })
+        .catch(() => { });
+}

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>QuoteMaker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+    <div class="app">
+        <header class="header no-print">
+            <div class="logo">
+                <span class="dot"></span>
+                <span>QuoteMaker</span>
+            </div>
+            <div class="tabs" role="tablist">
+                <span class="tab-indicator" aria-hidden="true"></span>
+                <button type="button" class="tab" data-view="edit">Edit</button>
+                <button type="button" class="tab is-active" data-view="preview">Preview</button>
+            </div>
+        </header>
+
+        <main class="layout" data-view="preview">
+            <article class="sheet" id="sheet">
+                <!-- Reset button (Edit mode only, top-right corner) -->
+                <button
+                    type="button"
+                    class="reset-corner-btn edit-only no-print"
+                    id="resetBtn"
+                    aria-label="Reset quote"
+                    title="Reset quote"
+                >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                        <path d="M3 3v5h5" />
+                    </svg>
+                </button>
+
+                <!-- Royal scalloped arch (gate) line art -->
+                <div class="gate-arch" aria-hidden="true">
+                    <svg viewBox="0 0 360 152" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Champagne fill above the scalloped arch (matching Shooting capsule) -->
+                        <path
+                            d="M 0 0 L 360 0 L 360 144 C 358 114 338 102 312 114 C 308 84 286 72 262 82 C 252 42 204 62 180 26 C 156 62 108 42 98 82 C 74 72 52 84 48 114 C 22 102 2 114 0 144 Z"
+                            fill="#ede0c2"
+                        />
+                        <!-- Main scalloped Mughal arch (single seamless cubic sweep to apex) -->
+                        <path
+                            d="M 0 144 C 2 114 22 102 48 114 C 52 84 74 72 98 82 C 108 42 156 62 180 26 C 204 62 252 42 262 82 C 286 72 308 84 312 114 C 338 102 358 114 360 144"
+                            stroke="#b59049"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            opacity="0.9"
+                        />
+                        <!-- Apex diamond finial (clearly visible inside champagne top) -->
+                        <polygon points="180,14 185,19.5 180,25 175,19.5" fill="#b59049" opacity="0.92" />
+                    </svg>
+                </div>
+
+                <!-- Header Brand: Logo OR Bold Text -->
+                <div class="sheet-logo" id="logoSection">
+                    <div class="mode-radios edit-only no-print" role="radiogroup" aria-label="Header display mode">
+                        <label class="mode-radio">
+                            <input type="radio" name="headerMode" value="logo" checked />
+                            <span>Logo</span>
+                        </label>
+                        <label class="mode-radio">
+                            <input type="radio" name="headerMode" value="text" />
+                            <span>Text</span>
+                        </label>
+                    </div>
+
+                    <img id="pvLogo" class="preview-only" alt="Studio logo" hidden />
+                    <p id="pvHeaderText" class="pv-header-text preview-only" hidden></p>
+
+                    <div class="logo-editor edit-only no-print" id="logoEditorWrap">
+                        <label class="logo-trigger" for="logoInput">
+                            <input type="file" id="logoInput" accept="image/*" hidden />
+                            <img id="logoThumb" alt="Uploaded logo" hidden />
+                            <span class="logo-placeholder" id="logoPlaceholder">Upload Logo</span>
+                        </label>
+                        <button type="button" class="mini-del" id="removeLogoBtn" aria-label="Remove logo" hidden>&times;</button>
+                    </div>
+
+                    <input
+                        type="text"
+                        class="header-text-input inline-input edit-only no-print"
+                        id="headerTextInput"
+                        placeholder="Enter your text here"
+                        autocomplete="off"
+                        aria-label="Header bold text"
+                        hidden
+                    />
+                </div>
+
+        <!-- Quotation Title + Client Name (one line, same font) -->
+        <h1 class="sheet-client preview-only" id="pvTitleLine">
+          Quotation for <span id="pvClient">Client Name</span>
+        </h1>
+        <div class="sheet-client-edit edit-only" id="titleEditRow">
+          <span>Quotation for</span>
+          <input
+            type="text"
+            class="sheet-client-input inline-input"
+            id="clientName"
+            placeholder="Client Name"
+            autocomplete="off"
+            aria-label="Client name"
+          />
+        </div>
+
+                <!-- Price -->
+                <div class="sheet-price">
+                    <strong class="preview-only" id="pvPrice">₹0</strong>
+                    <div class="price-inline final-inline edit-only">
+                        <span class="price-inline-prefix final-prefix">₹</span>
+                        <input type="text" class="pv-price-final-input" id="price" inputmode="numeric" placeholder="0"
+                            aria-label="Final price" />
+                    </div>
+                    <p class="price-note preview-only" id="pvPriceNote" hidden></p>
+                    <input
+                        type="text"
+                        class="price-note-input inline-input edit-only"
+                        id="priceNote"
+                        placeholder="Add note (optional)"
+                        autocomplete="off"
+                        aria-label="Price note"
+                    />
+                </div>
+
+                <!-- Shooting -->
+                <section class="sheet-section" id="pvShootingSection">
+                    <div class="section-head-row">
+                        <h2><span>Shooting</span></h2>
+                        <div class="mode-radios edit-only no-print" role="radiogroup" aria-label="Schedule label mode">
+                            <label class="mode-radio">
+                                <input type="radio" name="scheduleMode" value="date" checked />
+                                <span>Date-wise</span>
+                            </label>
+                            <label class="mode-radio">
+                                <input type="radio" name="scheduleMode" value="day" />
+                                <span>Day-wise</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="shoot-table-wrap">
+                        <table class="shoot-table preview-only">
+                            <tbody id="daysBody"></tbody>
+                        </table>
+                        <div class="shoot-edit-list edit-only" id="daysEditList"></div>
+                    </div>
+                    <button type="button" class="inline-add-btn edit-only no-print" id="addEventDayBtn" aria-label="Add event day" title="Add event day">
+                        +
+                    </button>
+                </section>
+
+                <!-- Deliverables -->
+                <section class="sheet-section" id="pvDeliverablesSection">
+                    <h2><span>Deliverables</span></h2>
+                    <ul class="pv-items" id="pvItems"></ul>
+                    <button type="button" class="inline-add-btn edit-only no-print" id="addItemBtn" aria-label="Add deliverable" title="Add deliverable">
+                        +
+                    </button>
+                </section>
+
+                <!-- Footer: Company name -->
+                <footer class="sheet-footer" id="pvFooterWrap">
+                    <span class="preview-only" id="pvFooter"></span>
+                    <div class="footer-edit edit-only no-print">
+                        <input
+                            type="text"
+                            class="footer-input inline-input"
+                            id="studioName"
+                            placeholder="Company Name"
+                            autocomplete="off"
+                            aria-label="Photography company name"
+                        />
+                    </div>
+                </footer>
+
+                <div class="mandala-wrap" aria-hidden="true">
+                    <img src="https://ik.imagekit.io/d3ycnoiwd/PrantikWebsite/mandala-white.png" alt="" class="mandala-corner" />
+                </div>
+            </article>
+
+            <div class="bottom-blur no-print" aria-hidden="true">
+                <div class="blur-layer"></div>
+                <div class="blur-tint"></div>
+            </div>
+
+            <div class="actions no-print">
+                <button type="button" class="btn-primary" id="printBtn">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="12" y1="4" x2="12" y2="19" />
+                        <polyline points="6 13 12 19 18 13" />
+                    </svg>
+                    Download PDF
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>
