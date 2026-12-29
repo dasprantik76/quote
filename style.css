@@ -289,6 +289,147 @@ label:focus:not(:focus-visible) {
 }
 
 /* Mode visibility (mobile single-view only; desktop shows split view) */
+.mobile-theme-wrap {
+    position: absolute;
+    left: 50%;
+    top: calc(env(safe-area-inset-top) + 32px);
+    transform: translate(-50%, -50%);
+    z-index: 35;
+}
+
+.mobile-theme-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px 5px 6px;
+    border-radius: 12px;
+    border: 1px solid rgba(35, 34, 31, 0.08);
+    background: rgba(35, 34, 31, 0.035);
+    color: var(--muted);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background 0.16s ease, transform 0.12s ease;
+}
+
+.mobile-theme-trigger:active {
+    transform: scale(0.95);
+}
+
+.mobile-theme-trigger[aria-expanded="true"] {
+    background: rgba(35, 34, 31, 0.07);
+}
+
+.mobile-theme-trigger[aria-expanded="true"] .mobile-theme-caret {
+    transform: rotate(180deg);
+}
+
+.mobile-theme-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    border: 2px solid #ffffff;
+    background-clip: padding-box;
+    background-origin: padding-box;
+    box-shadow: 0 0 0 1px rgba(35, 34, 31, 0.14), 0 2px 6px rgba(20, 20, 19, 0.08);
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
+.mobile-theme-caret {
+    transition: transform 0.2s ease;
+    pointer-events: none;
+}
+
+.mobile-theme-popover {
+    position: fixed;
+    top: calc(64px + env(safe-area-inset-top) + 10px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-6px) scale(0.96);
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid var(--line-soft);
+    box-shadow: 0 16px 38px rgba(35, 34, 31, 0.16), 0 3px 10px rgba(35, 34, 31, 0.08);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: 40;
+    transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.18s ease;
+}
+
+.mobile-theme-popover.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.mobile-theme-popover .theme-swatch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.14s ease;
+}
+
+.mobile-theme-popover .theme-swatch:active {
+    transform: scale(0.94);
+}
+
+.mobile-theme-popover .swatch-dot {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    border: 2.5px solid #ffffff;
+    background-clip: padding-box;
+    background-origin: padding-box;
+    box-shadow: 0 0 0 1px rgba(35, 34, 31, 0.12), 0 3px 10px rgba(20, 20, 19, 0.09);
+    transition: box-shadow 0.18s ease;
+}
+
+.mobile-theme-popover .theme-swatch.is-active .swatch-dot {
+    box-shadow: 0 0 0 2px var(--royal), 0 5px 14px rgba(20, 20, 19, 0.14);
+}
+
+.mobile-theme-popover .swatch-name {
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    transition: color 0.16s ease;
+}
+
+.mobile-theme-popover .theme-swatch.is-active .swatch-name {
+    color: var(--royal);
+}
+
+@media (max-width: 420px) {
+    .header {
+        padding: env(safe-area-inset-top) 12px 0;
+    }
+
+    .logo {
+        font-size: 0.94rem;
+        gap: 6px;
+    }
+
+    .tab {
+        padding: 6px 12px;
+        font-size: 0.8rem;
+    }
+}
+
 .split-edit-pane {
     display: contents;
 }
@@ -307,9 +448,17 @@ label:focus:not(:focus-visible) {
         display: none !important;
     }
 
+    .layout[data-view="edit"] #sheet {
+        padding-top: 20px;
+    }
+
+    .layout[data-view="edit"] #sheet .gate-arch {
+        display: none;
+    }
+
     .layout[data-view="edit"] #sheet .mandala-corner {
-    visibility: hidden;
-}
+        visibility: hidden;
+    }
 
 .layout[data-view="edit"] .bottom-blur,
     .layout[data-view="edit"] .actions {
@@ -531,6 +680,10 @@ label:focus:not(:focus-visible) {
     margin-top: 34px;
 }
 
+.layout[data-view="edit"] #pvDeliverablesSection {
+    margin-top: 52px;
+}
+
 .section-head-row {
     display: flex;
     flex-direction: column;
@@ -640,42 +793,53 @@ label:focus:not(:focus-visible) {
     border-spacing: 0;
 }
 
+#pvShootingSection {
+    overflow-anchor: none;
+}
+
 .shoot-edit-list {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
 }
 
 .shoot-add-row {
     position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    z-index: 3;
     border-top: 1px solid var(--line);
-    padding: 22px 0 12px;
+    padding: 0;
+    background: transparent;
 }
 
-.shoot-add-row::before {
-    content: "";
-    position: absolute;
-    left: 71px;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    background: var(--line);
+.shoot-add-ghost {
     pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.shoot-add-ghost .date-col,
+.shoot-add-ghost .crew-cell-inner {
+    opacity: 0.15;
 }
 
 .shoot-add-row .inline-add-btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
     margin: 0;
+    z-index: 4;
+}
+
+.shoot-add-row .inline-add-btn:active {
+    transform: translate(-50%, -50%) scale(0.9);
 }
 
 .shoot-item {
     display: grid;
     grid-template-rows: 1fr;
     opacity: 1;
-    transition:
-        grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.24s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .shoot-item-inner {
@@ -683,29 +847,24 @@ label:focus:not(:focus-visible) {
     min-height: 0;
 }
 
-.shoot-item.is-collapsed {
-    grid-template-rows: 0fr;
-    opacity: 0;
-    pointer-events: none;
-}
-
 .shoot-row-edit {
     display: grid;
     grid-template-columns: 72px 1fr;
     align-items: stretch;
-    transform: translateY(0) scale(1);
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity: 1;
 }
 
-.shoot-item.is-collapsed .shoot-row-edit {
-    transform: translateY(-8px) scale(0.985);
+.shoot-item.is-blurring-out {
+    pointer-events: none;
 }
 
-.shoot-item:not(.is-collapsed) ~ .shoot-item .shoot-row-edit {
+.shoot-item + .shoot-item .shoot-row-edit {
     border-top: 1px solid var(--line);
 }
 
 .shoot-date-cell-edit {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -864,6 +1023,21 @@ label:focus:not(:focus-visible) {
     color: #a9a499;
 }
 
+.pv-count-row.is-empty-dash {
+    justify-content: flex-start;
+    width: 100%;
+    padding: 4px 0;
+}
+
+.crew-empty-dash {
+    display: block;
+    width: 34px;
+    height: 1.5px;
+    border-radius: 999px;
+    background: #a9a499;
+    opacity: 0.75;
+}
+
 .inline-steppers {
     display: inline-flex;
     align-items: center;
@@ -936,15 +1110,15 @@ label:focus:not(:focus-visible) {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: 52px;
+    height: 52px;
     margin: 14px auto 0;
     padding: 0;
     border-radius: 999px;
     border: 0;
     background: var(--royal);
     color: #fffdf8;
-    font-size: 1.65rem;
+    font-size: 1.95rem;
     font-weight: 500;
     line-height: 1;
     box-shadow: 0 4px 12px rgba(20, 20, 19, 0.16), 0 1px 3px rgba(20, 20, 19, 0.1);
@@ -1372,9 +1546,19 @@ label:focus:not(:focus-visible) {
 }
 
 .logo-placeholder {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 0.84rem;
     font-weight: 600;
     color: var(--muted);
+}
+
+.upload-plus {
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1;
+    transform: translateY(-0.5px);
 }
 
 .mini-text-btn {
@@ -1491,7 +1675,9 @@ label:focus:not(:focus-visible) {
         padding: 0 28px;
     }
 
-    .tabs {
+    .tabs,
+    .mobile-theme-wrap,
+    .mobile-theme-popover {
         display: none !important;
     }
 
@@ -1684,6 +1870,10 @@ label:focus:not(:focus-visible) {
 
     .layout #sheet .preview-only {
         display: none !important;
+    }
+
+    .layout #sheet #pvDeliverablesSection {
+        margin-top: 52px;
     }
 
     .layout #sheet .gate-arch {

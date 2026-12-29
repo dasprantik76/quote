@@ -1,10 +1,10 @@
 const KEY = "framequote_simple_v8";
 
 const THEMES = {
-    royal: { bg: "#fbf8f1", glow: "rgba(201, 162, 90, 0.14)", gold: "#b59049", accent: "#ede0c2", ink: "#2b211a" },
-    sage: { bg: "#f4f7f3", glow: "rgba(116, 148, 119, 0.16)", gold: "#749477", accent: "#d8e5d7", ink: "#1e2a23" },
-    sapphire: { bg: "#f2f5fa", glow: "rgba(111, 140, 181, 0.15)", gold: "#6f8cb5", accent: "#d7e2f0", ink: "#1b2433" },
-    terracotta: { bg: "#fbf4f1", glow: "rgba(194, 138, 116, 0.16)", gold: "#c28a74", accent: "#f0dcd3", ink: "#33201c" },
+    royal: { bg: "#fbf8f1", glow: "rgba(201, 162, 90, 0.14)", gold: "#b59049", accent: "#ede0c2", primary: "#6b1f2e", ink: "#2b211a" },
+    sage: { bg: "#f4f7f3", glow: "rgba(116, 148, 119, 0.16)", gold: "#749477", accent: "#d8e5d7", primary: "#234c3a", ink: "#1e2a23" },
+    sapphire: { bg: "#f2f5fa", glow: "rgba(111, 140, 181, 0.15)", gold: "#6f8cb5", accent: "#d7e2f0", primary: "#1b355e", ink: "#1b2433" },
+    terracotta: { bg: "#fbf4f1", glow: "rgba(194, 138, 116, 0.16)", gold: "#c28a74", accent: "#f0dcd3", primary: "#8c3b30", ink: "#33201c" },
 };
 
 const DEFAULT = {
@@ -234,12 +234,32 @@ function flipShift(selectors, mutate) {
     });
 }
 
+let isAnimatingShoot = false;
+const SHOOT_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const SHOOT_DUR = 320;
+
+function updateShootGhostRow() {
+    const ghostDate = $("shootGhostDate");
+    if (!ghostDate) return;
+    if (state.scheduleMode === "day") {
+        ghostDate.innerHTML = `
+            <span class="date-col-month">DAY</span>
+            <span class="date-col-day">${state.days.length + 1}</span>
+        `;
+    } else {
+        ghostDate.innerHTML = `
+            <span class="date-col-day">--</span>
+            <span class="date-col-month">DATE</span>
+        `;
+    }
+}
+
 function updateEditDayMeta() {
     const list = $("daysEditList");
     if (!list) return;
     const isDayMode = state.scheduleMode === "day";
     const activeItems = Array.from(list.children).filter(
-        (el) => !el.classList.contains("is-collapsed")
+        (el) => !el.classList.contains("is-blurring-out")
     );
     activeItems.forEach((item, idx) => {
         const del = item.querySelector(".mini-del");
@@ -249,6 +269,7 @@ function updateEditDayMeta() {
             if (num) num.textContent = String(idx + 1);
         }
     });
+    updateShootGhostRow();
 }
 
 function buildEditDayItem(day, idx, startCollapsed = false) {
@@ -383,28 +404,79 @@ function buildEditDayItem(day, idx, startCollapsed = false) {
     del.disabled = state.days.length <= 1;
     del.setAttribute("aria-label", "Remove event day");
     del.addEventListener("click", () => {
-        if (state.days.length <= 1 || item.classList.contains("is-collapsed")) return;
+        if (isAnimatingShoot || state.days.length <= 1 || item.classList.contains("is-blurring-out")) return;
         const removeIdx = state.days.indexOf(day);
         if (removeIdx === -1) return;
+
+        const rowH = item.getBoundingClientRect().height;
+        const list = $("daysEditList");
+        const addRow = document.querySelector(".shoot-add-row");
+        const ghostEl = addRow ? addRow.querySelector(".shoot-add-ghost") : null;
+        const rowsBelow = list
+            ? Array.from(list.children).slice(Array.from(list.children).indexOf(item) + 1)
+            : [];
+        const slidingEls = [...rowsBelow, addRow, $("pvDeliverablesSection"), $("pvFooterWrap")].filter(Boolean);
 
         state.days.splice(removeIdx, 1);
         save();
 
-        // Exact reverse of the appearing animation: grid-template-rows 1fr -> 0fr + fade + lift
-        item.classList.add("is-collapsed");
-        updateEditDayMeta();
-
-        let removed = false;
-        const finish = (e) => {
-            if (e && (e.target !== item || e.propertyName !== "grid-template-rows")) return;
-            if (removed) return;
-            removed = true;
-            item.removeEventListener("transitionend", finish);
+        if (typeof item.animate !== "function") {
             item.remove();
             updateEditDayMeta();
-        };
-        item.addEventListener("transitionend", finish);
-        setTimeout(() => finish(), 340);
+            return;
+        }
+
+        isAnimatingShoot = true;
+        item.classList.add("is-blurring-out");
+
+        const anims = [];
+        // Fade only the inner text/controls so horizontal & vertical grid lines stay razor-sharp at 100% opacity
+        rowEl.querySelectorAll(".date-col, .crew-cell-inner").forEach((part) => {
+            anims.push(
+                part.animate([{ opacity: 1 }, { opacity: 0.15 }], {
+                    duration: SHOOT_DUR,
+                    easing: SHOOT_EASE,
+                    fill: "forwards",
+                })
+            );
+        });
+        if (ghostEl) {
+            ghostEl.querySelectorAll(".date-col, .crew-cell-inner").forEach((part) => {
+                anims.push(
+                    part.animate([{ opacity: 0.15 }, { opacity: 0 }], {
+                        duration: 90,
+                        easing: "ease-out",
+                        fill: "forwards",
+                    })
+                );
+            });
+        }
+        const rowIndex = list ? Array.from(list.children).indexOf(item) : 0;
+        const nextRowEl = rowsBelow[0] ? rowsBelow[0].querySelector(".shoot-row-edit") : addRow;
+        if (rowIndex > 0 && nextRowEl) {
+            // Prevent next row's moving border-top from stacking onto the deleted row's 1px border-top
+            anims.push(
+                nextRowEl.animate(
+                    [{ borderTopColor: "transparent" }, { borderTopColor: "transparent" }],
+                    { duration: SHOOT_DUR, fill: "forwards" }
+                )
+            );
+        }
+        slidingEls.forEach((el) => {
+            anims.push(
+                el.animate(
+                    [{ transform: "translateY(0)" }, { transform: `translateY(${-rowH}px)` }],
+                    { duration: SHOOT_DUR, easing: SHOOT_EASE, fill: "forwards" }
+                )
+            );
+        });
+
+        Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => {
+            item.remove();
+            anims.forEach((a) => a.cancel());
+            updateEditDayMeta();
+            isAnimatingShoot = false;
+        });
     });
     inner.appendChild(del);
 
@@ -439,17 +511,12 @@ function renderDays(animateLast = false) {
                 item.classList.remove("is-collapsed");
             }
         });
+        updateShootGhostRow();
         return;
     }
 
     tbody.innerHTML = "";
-    const daysToRender = state.days
-        .map((day, i) => ({ day, i }))
-        .filter(({ day }) =>
-            (Number(day.photo) || 0) > 0 ||
-            (Number(day.cine) || 0) > 0 ||
-            (Number(day.drone) || 0) > 0
-        );
+    const daysToRender = state.days.map((day, i) => ({ day, i }));
 
     $("pvShootingSection").hidden = daysToRender.length === 0;
 
@@ -500,6 +567,16 @@ function renderDays(animateLast = false) {
         addCrewLine("photo", "Photographer", "Photographers");
         addCrewLine("cine", "Cinematographer", "Cinematographers");
         addCrewLine("drone", "Drone", "Drones");
+
+        if (!lines.children.length) {
+            const empty = document.createElement("div");
+            empty.className = "pv-count-row is-zero is-empty-dash";
+            const dash = document.createElement("span");
+            dash.className = "crew-empty-dash";
+            dash.setAttribute("aria-label", "No crew selected");
+            empty.appendChild(dash);
+            lines.appendChild(empty);
+        }
 
         inner.appendChild(lines);
         tdCrew.appendChild(inner);
@@ -900,12 +977,7 @@ function syncDesktopPreview() {
     const priceNote = (state.priceNote || "").trim();
     const isDayMode = state.scheduleMode === "day";
 
-    const daysToRender = state.days.filter(
-        (day) =>
-            (Number(day.photo) || 0) > 0 ||
-            (Number(day.cine) || 0) > 0 ||
-            (Number(day.drone) || 0) > 0
-    );
+    const daysToRender = state.days;
 
     const visibleItems = state.items.filter((s) => s.trim());
     const studioName = (state.studioName || "").trim();
@@ -1002,6 +1074,15 @@ function syncDesktopPreview() {
                 row.textContent = `${count} ${plural(count, singular, pluralWord)}`;
                 lines.appendChild(row);
             });
+            if (!lines.children.length) {
+                const empty = document.createElement("div");
+                empty.className = "pv-count-row is-zero is-empty-dash";
+                const dash = document.createElement("span");
+                dash.className = "crew-empty-dash";
+                dash.setAttribute("aria-label", "No crew selected");
+                empty.appendChild(dash);
+                lines.appendChild(empty);
+            }
             tdCrew.appendChild(lines);
 
             const rightSpacer = document.createElement("td");
@@ -1056,15 +1137,28 @@ function syncDesktopPreview() {
     body.appendChild(footer);
 }
 
+function setMobileThemePopoverOpen(open) {
+    const btn = $("mobileThemeBtn");
+    const pop = $("mobileThemePopover");
+    if (!btn || !pop) return;
+    pop.classList.toggle("is-open", open);
+    btn.setAttribute("aria-expanded", String(open));
+}
+
 function applyTheme() {
     const key = THEMES[state.theme] ? state.theme : "royal";
     state.theme = key;
+    const t = THEMES[key];
     document.documentElement.dataset.theme = key;
     document.querySelectorAll(".theme-swatch").forEach((btn) => {
         const active = btn.dataset.themeChoice === key;
         btn.classList.toggle("is-active", active);
         btn.setAttribute("aria-pressed", String(active));
     });
+    const dot = $("mobileThemeDot");
+    if (dot) {
+        dot.style.background = `linear-gradient(135deg, ${t.accent} 50%, ${t.primary} 50%)`;
+    }
 }
 
 function render() {
@@ -1164,6 +1258,7 @@ document.querySelectorAll('input[name="scheduleMode"]').forEach((radio) => {
 });
 
 $("addEventDayBtn").addEventListener("click", () => {
+    if (isAnimatingShoot) return;
     const last = state.days[state.days.length - 1];
     const newDay = {
         date: last?.date ? nextDate(last.date) : "",
@@ -1176,12 +1271,60 @@ $("addEventDayBtn").addEventListener("click", () => {
 
     const editList = $("daysEditList");
     if (isEdit() && editList) {
-        const item = buildEditDayItem(newDay, state.days.length - 1, true);
+        const addRow = document.querySelector(".shoot-add-row");
+        const ghostEl = addRow ? addRow.querySelector(".shoot-add-ghost") : null;
+        const shiftingEls = [addRow, $("pvDeliverablesSection"), $("pvFooterWrap")].filter(Boolean);
+        const beforeTops = shiftingEls.map((el) => el.getBoundingClientRect().top);
+
+        const item = buildEditDayItem(newDay, state.days.length - 1, false);
         editList.appendChild(item);
         updateEditDayMeta();
-        // Force reflow so 0fr -> 1fr expands smoothly
-        item.getBoundingClientRect();
-        item.classList.remove("is-collapsed");
+
+        if (typeof item.animate !== "function") return;
+
+        isAnimatingShoot = true;
+        const rowEl = item.querySelector(".shoot-row-edit");
+        const anims = [];
+
+        if (rowEl) {
+            // Fade in only the inner text/controls so horizontal & vertical grid lines never blink or dim
+            rowEl.querySelectorAll(".date-col, .crew-cell-inner").forEach((part) => {
+                anims.push(
+                    part.animate([{ opacity: 0.15 }, { opacity: 1 }], {
+                        duration: SHOOT_DUR,
+                        easing: SHOOT_EASE,
+                    })
+                );
+            });
+        }
+        if (ghostEl) {
+            ghostEl.querySelectorAll(".date-col, .crew-cell-inner").forEach((part) => {
+                anims.push(
+                    part.animate(
+                        [
+                            { opacity: 0, offset: 0 },
+                            { opacity: 0, offset: 0.25 },
+                            { opacity: 0.15, offset: 1 },
+                        ],
+                        { duration: SHOOT_DUR, easing: "ease-out" }
+                    )
+                );
+            });
+        }
+        shiftingEls.forEach((el, idx) => {
+            const delta = beforeTops[idx] - el.getBoundingClientRect().top;
+            if (Math.abs(delta) < 0.5) return;
+            anims.push(
+                el.animate(
+                    [{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }],
+                    { duration: SHOOT_DUR, easing: SHOOT_EASE }
+                )
+            );
+        });
+
+        Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => {
+            isAnimatingShoot = false;
+        });
     } else {
         renderDays(true);
     }
@@ -1346,7 +1489,37 @@ document.querySelectorAll(".theme-swatch").forEach((btn) => {
         state.theme = choice;
         applyTheme();
         save();
+        setMobileThemePopoverOpen(false);
     });
+});
+
+const mobileThemeBtn = $("mobileThemeBtn");
+const mobileThemePopover = $("mobileThemePopover");
+if (mobileThemeBtn) {
+    mobileThemeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = Boolean(mobileThemePopover && mobileThemePopover.classList.contains("is-open"));
+        setMobileThemePopoverOpen(!isOpen);
+    });
+}
+if (mobileThemePopover) {
+    mobileThemePopover.addEventListener("click", (e) => {
+        e.stopPropagation();
+    });
+}
+
+document.addEventListener("click", (e) => {
+    const wrap = $("mobileThemeWrap");
+    if (
+        (!wrap || !wrap.contains(e.target)) &&
+        (!mobileThemePopover || !mobileThemePopover.contains(e.target))
+    ) {
+        setMobileThemePopoverOpen(false);
+    }
+});
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setMobileThemePopoverOpen(false);
 });
 
 tabs.forEach((t) => t.addEventListener("click", () => setView(t.dataset.view)));

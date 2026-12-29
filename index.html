@@ -10,7 +10,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600;1,700&family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500;1,9..144,600&display=swap"
         rel="stylesheet" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=20261230q" />
 </head>
 
 <body>
@@ -20,6 +20,20 @@
                 <span class="dot"></span>
                 <span>QuoteMaker</span>
             </div>
+
+            <!-- Mobile Theme Dropdown Trigger (centered in top bar; hidden on desktop) -->
+            <div class="mobile-theme-wrap" id="mobileThemeWrap">
+                <button type="button" class="mobile-theme-trigger" id="mobileThemeBtn" aria-haspopup="true"
+                    aria-expanded="false" aria-controls="mobileThemePopover" aria-label="Change color theme">
+                    <span class="mobile-theme-dot" id="mobileThemeDot"></span>
+                    <svg class="mobile-theme-caret" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                </button>
+            </div>
+
             <div class="tabs" role="tablist">
                 <span class="tab-indicator" aria-hidden="true"></span>
                 <button type="button" class="tab" data-view="edit">Edit</button>
@@ -27,204 +41,235 @@
             </div>
         </header>
 
+        <div class="mobile-theme-popover no-print" id="mobileThemePopover" role="menu" aria-label="Color themes">
+            <button type="button" class="theme-swatch is-active" data-theme-choice="royal" aria-label="Royal theme"
+                aria-pressed="true" role="menuitem">
+                <span class="swatch-dot" style="background: linear-gradient(135deg, #ede0c2 50%, #6b1f2e 50%)"></span>
+                <span class="swatch-name">Royal</span>
+            </button>
+            <button type="button" class="theme-swatch" data-theme-choice="sage" aria-label="Sage theme"
+                aria-pressed="false" role="menuitem">
+                <span class="swatch-dot" style="background: linear-gradient(135deg, #d8e5d7 50%, #234c3a 50%)"></span>
+                <span class="swatch-name">Sage</span>
+            </button>
+            <button type="button" class="theme-swatch" data-theme-choice="sapphire" aria-label="Navy theme"
+                aria-pressed="false" role="menuitem">
+                <span class="swatch-dot" style="background: linear-gradient(135deg, #d7e2f0 50%, #1b355e 50%)"></span>
+                <span class="swatch-name">Navy</span>
+            </button>
+            <button type="button" class="theme-swatch" data-theme-choice="terracotta" aria-label="Blush theme"
+                aria-pressed="false" role="menuitem">
+                <span class="swatch-dot" style="background: linear-gradient(135deg, #f0dcd3 50%, #8c3b30 50%)"></span>
+                <span class="swatch-name">Blush</span>
+            </button>
+        </div>
+
         <main class="layout" data-view="preview">
             <div class="split-edit-pane">
                 <div class="pane-label no-print">Editor</div>
                 <article class="sheet" id="sheet">
-                <!-- Reset button (Edit mode only, top-right corner) -->
-                <button
-                    type="button"
-                    class="reset-corner-btn edit-only no-print"
-                    id="resetBtn"
-                    aria-label="Reset quote"
-                    title="Reset quote"
-                >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                        <path d="M3 3v5h5" />
-                    </svg>
-                </button>
-
-                <!-- Royal scalloped arch (gate) line art -->
-                <div class="gate-arch" aria-hidden="true">
-                    <svg viewBox="0 0 360 152" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <!-- Fill above the scalloped arch (matching Shooting capsule) -->
-                        <path
-                            class="arch-fill"
-                            d="M 0 0 L 360 0 L 360 144 C 358 114 338 102 312 114 C 308 84 286 72 262 82 C 252 42 204 62 180 26 C 156 62 108 42 98 82 C 74 72 52 84 48 114 C 22 102 2 114 0 144 Z"
-                            fill="#ede0c2"
-                            style="fill: var(--accent)"
-                        />
-                        <!-- Main scalloped Mughal arch (single seamless cubic sweep to apex) -->
-                        <path
-                            class="arch-stroke"
-                            d="M 0 144 C 2 114 22 102 48 114 C 52 84 74 72 98 82 C 108 42 156 62 180 26 C 204 62 252 42 262 82 C 286 72 308 84 312 114 C 338 102 358 114 360 144"
-                            stroke="#b59049"
-                            style="stroke: var(--gold)"
-                            stroke-width="1.5"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            opacity="0.9"
-                        />
-                        <!-- Apex diamond finial (clearly visible inside top fill) -->
-                        <polygon
-                            class="arch-diamond"
-                            points="180,14 185,19.5 180,25 175,19.5"
-                            fill="#b59049"
-                            style="fill: var(--gold)"
-                            opacity="0.92"
-                        />
-                    </svg>
-                </div>
-
-                <!-- Header Brand: Logo OR Bold Text -->
-                <div class="sheet-logo" id="logoSection">
-                    <div class="mode-radios edit-only no-print" role="radiogroup" aria-label="Header display mode">
-                        <label class="mode-radio">
-                            <input type="radio" name="headerMode" value="logo" checked />
-                            <span>Logo</span>
-                        </label>
-                        <label class="mode-radio">
-                            <input type="radio" name="headerMode" value="text" />
-                            <span>Text</span>
-                        </label>
-                    </div>
-
-                    <img id="pvLogo" class="preview-only" alt="Studio logo" hidden />
-                    <p id="pvHeaderText" class="pv-header-text preview-only" hidden></p>
-
-                    <div class="logo-editor edit-only no-print" id="logoEditorWrap">
-                        <label class="logo-trigger" for="logoInput">
-                            <input type="file" id="logoInput" accept="image/*" hidden />
-                            <img id="logoThumb" alt="Uploaded logo" hidden />
-                            <span class="logo-placeholder" id="logoPlaceholder">Upload Logo</span>
-                        </label>
-                        <button type="button" class="mini-del" id="removeLogoBtn" aria-label="Remove logo" hidden>&times;</button>
-                    </div>
-
-                    <input
-                        type="text"
-                        class="header-text-input inline-input edit-only no-print"
-                        id="headerTextInput"
-                        placeholder="Enter your text here"
-                        autocomplete="off"
-                        aria-label="Header bold text"
-                        hidden
-                    />
-                </div>
-
-        <!-- Quotation Title + Client Name (one line, same font) -->
-        <h1 class="sheet-client preview-only" id="pvTitleLine">
-          Quotation for <span id="pvClient">Client Name</span>
-        </h1>
-        <div class="sheet-client-edit edit-only" id="titleEditRow">
-          <span>Quotation for</span>
-          <input
-            type="text"
-            class="sheet-client-input inline-input"
-            id="clientName"
-            placeholder="Client Name"
-            autocomplete="off"
-            aria-label="Client name"
-          />
-        </div>
-
-                <!-- Price -->
-                <div class="sheet-price">
-                    <strong class="preview-only" id="pvPrice">₹0</strong>
-                    <div class="price-inline final-inline edit-only">
-                        <span class="price-inline-prefix final-prefix">₹</span>
-                        <input type="text" class="pv-price-final-input" id="price" inputmode="numeric" placeholder="0"
-                            aria-label="Final price" />
-                    </div>
-                    <p class="price-note preview-only" id="pvPriceNote" hidden></p>
-                    <input
-                        type="text"
-                        class="price-note-input inline-input edit-only"
-                        id="priceNote"
-                        placeholder="Add notes (optional)"
-                        autocomplete="off"
-                        aria-label="Price note"
-                    />
-                </div>
-
-                <!-- Shooting -->
-                <section class="sheet-section" id="pvShootingSection">
-                    <div class="section-head-row">
-                        <h2><span>Shooting</span></h2>
-                        <div class="mode-radios edit-only no-print" role="radiogroup" aria-label="Schedule label mode">
-                            <label class="mode-radio">
-                                <input type="radio" name="scheduleMode" value="date" checked />
-                                <span>Date-wise</span>
-                            </label>
-                            <label class="mode-radio">
-                                <input type="radio" name="scheduleMode" value="day" />
-                                <span>Day-wise</span>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="shoot-table-wrap">
-                        <table class="shoot-table preview-only">
-                            <tbody id="daysBody"></tbody>
-                        </table>
-                        <div class="shoot-edit-list edit-only" id="daysEditList"></div>
-                        <div class="shoot-add-row edit-only no-print">
-                            <button type="button" class="inline-add-btn" id="addEventDayBtn" aria-label="Add event day" title="Add event day">
-                                +
-                            </button>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- Deliverables -->
-                <section class="sheet-section" id="pvDeliverablesSection">
-                    <h2><span>Deliverables</span></h2>
-                    <ul class="pv-items" id="pvItems"></ul>
-                    <button type="button" class="inline-add-btn edit-only no-print" id="addItemBtn" aria-label="Add deliverable" title="Add deliverable">
-                        +
+                    <!-- Reset button (Edit mode only, top-right corner) -->
+                    <button type="button" class="reset-corner-btn edit-only no-print" id="resetBtn"
+                        aria-label="Reset quote" title="Reset quote">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                            <path d="M3 3v5h5" />
+                        </svg>
                     </button>
-                    <div class="deliv-suggestions edit-only no-print" id="delivSuggestions" aria-label="Suggested deliverables"></div>
-                </section>
 
-                <!-- Footer: Company name -->
-                <footer class="sheet-footer" id="pvFooterWrap">
-                    <span class="preview-only" id="pvFooter"></span>
-                    <div class="footer-edit edit-only no-print">
-                        <input
-                            type="text"
-                            class="footer-input inline-input"
-                            id="studioName"
-                            placeholder="Your Company Name"
-                            autocomplete="off"
-                            aria-label="Photography company name"
-                        />
+                    <!-- Royal scalloped arch (gate) line art -->
+                    <div class="gate-arch" aria-hidden="true">
+                        <svg viewBox="0 0 360 152" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Fill above the scalloped arch (matching Shooting capsule) -->
+                            <path class="arch-fill"
+                                d="M 0 0 L 360 0 L 360 144 C 358 114 338 102 312 114 C 308 84 286 72 262 82 C 252 42 204 62 180 26 C 156 62 108 42 98 82 C 74 72 52 84 48 114 C 22 102 2 114 0 144 Z"
+                                fill="#ede0c2" style="fill: var(--accent)" />
+                            <!-- Main scalloped Mughal arch (single seamless cubic sweep to apex) -->
+                            <path class="arch-stroke"
+                                d="M 0 144 C 2 114 22 102 48 114 C 52 84 74 72 98 82 C 108 42 156 62 180 26 C 204 62 252 42 262 82 C 286 72 308 84 312 114 C 338 102 358 114 360 144"
+                                stroke="#b59049" style="stroke: var(--gold)" stroke-width="1.5" stroke-linecap="round"
+                                stroke-linejoin="round" opacity="0.9" />
+                            <!-- Apex diamond finial (clearly visible inside top fill) -->
+                            <polygon class="arch-diamond" points="180,14 185,19.5 180,25 175,19.5" fill="#b59049"
+                                style="fill: var(--gold)" opacity="0.92" />
+                        </svg>
                     </div>
-                </footer>
 
-                <div class="mandala-wrap" aria-hidden="true">
-                    <img src="https://ik.imagekit.io/d3ycnoiwd/PrantikWebsite/mandala-white.png" alt="" class="mandala-corner" />
-                </div>
-            </article>
+                    <!-- Header Brand: Logo OR Bold Text -->
+                    <div class="sheet-logo" id="logoSection">
+                        <div class="mode-radios edit-only no-print" role="radiogroup" aria-label="Header display mode">
+                            <label class="mode-radio">
+                                <input type="radio" name="headerMode" value="logo" checked />
+                                <span>Logo</span>
+                            </label>
+                            <label class="mode-radio">
+                                <input type="radio" name="headerMode" value="text" />
+                                <span>Text</span>
+                            </label>
+                        </div>
+
+                        <img id="pvLogo" class="preview-only" alt="Studio logo" hidden />
+                        <p id="pvHeaderText" class="pv-header-text preview-only" hidden></p>
+
+                        <div class="logo-editor edit-only no-print" id="logoEditorWrap">
+                            <label class="logo-trigger" for="logoInput">
+                                <input type="file" id="logoInput" accept="image/*" hidden />
+                                <img id="logoThumb" alt="Uploaded logo" hidden />
+                                <span class="logo-placeholder" id="logoPlaceholder"><span class="upload-plus"
+                                        aria-hidden="true">+</span><span>Upload Logo</span></span>
+                            </label>
+                            <button type="button" class="mini-del" id="removeLogoBtn" aria-label="Remove logo"
+                                hidden>&times;</button>
+                        </div>
+
+                        <input type="text" class="header-text-input inline-input edit-only no-print"
+                            id="headerTextInput" placeholder="Enter your text here" autocomplete="off"
+                            aria-label="Header bold text" hidden />
+                    </div>
+
+                    <!-- Quotation Title + Client Name (one line, same font) -->
+                    <h1 class="sheet-client preview-only" id="pvTitleLine">
+                        Quotation for <span id="pvClient">Client Name</span>
+                    </h1>
+                    <div class="sheet-client-edit edit-only" id="titleEditRow">
+                        <span>Quotation for</span>
+                        <input type="text" class="sheet-client-input inline-input" id="clientName"
+                            placeholder="Client Name" autocomplete="off" aria-label="Client name" />
+                    </div>
+
+                    <!-- Price -->
+                    <div class="sheet-price">
+                        <strong class="preview-only" id="pvPrice">₹0</strong>
+                        <div class="price-inline final-inline edit-only">
+                            <span class="price-inline-prefix final-prefix">₹</span>
+                            <input type="text" class="pv-price-final-input" id="price" inputmode="numeric"
+                                placeholder="0" aria-label="Final price" />
+                        </div>
+                        <p class="price-note preview-only" id="pvPriceNote" hidden></p>
+                        <input type="text" class="price-note-input inline-input edit-only" id="priceNote"
+                            placeholder="Add notes (optional)" autocomplete="off" aria-label="Price note" />
+                    </div>
+
+                    <!-- Shooting -->
+                    <section class="sheet-section" id="pvShootingSection">
+                        <div class="section-head-row">
+                            <h2><span>Shooting</span></h2>
+                            <div class="mode-radios edit-only no-print" role="radiogroup"
+                                aria-label="Schedule label mode">
+                                <label class="mode-radio">
+                                    <input type="radio" name="scheduleMode" value="date" checked />
+                                    <span>Date-wise</span>
+                                </label>
+                                <label class="mode-radio">
+                                    <input type="radio" name="scheduleMode" value="day" />
+                                    <span>Day-wise</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="shoot-table-wrap">
+                            <table class="shoot-table preview-only">
+                                <tbody id="daysBody"></tbody>
+                            </table>
+                            <div class="shoot-edit-list edit-only" id="daysEditList"></div>
+                            <div class="shoot-add-row edit-only no-print">
+                                <div class="shoot-row-edit shoot-add-ghost" aria-hidden="true">
+                                    <div class="shoot-date-cell-edit">
+                                        <div class="date-col" id="shootGhostDate">
+                                            <span class="date-col-day">--</span>
+                                            <span class="date-col-month">DATE</span>
+                                        </div>
+                                    </div>
+                                    <div class="shoot-crew-cell-edit">
+                                        <div class="crew-cell-inner">
+                                            <div class="crew-lines">
+                                                <div class="pv-count-row is-zero">
+                                                    <span class="inline-steppers"><span
+                                                            class="mini-btn">&minus;</span><span
+                                                            class="inline-count">0</span><span
+                                                            class="mini-btn">+</span></span>
+                                                    <span>Photographer</span>
+                                                </div>
+                                                <div class="pv-count-row is-zero">
+                                                    <span class="inline-steppers"><span
+                                                            class="mini-btn">&minus;</span><span
+                                                            class="inline-count">0</span><span
+                                                            class="mini-btn">+</span></span>
+                                                    <span>Cinematographer</span>
+                                                </div>
+                                                <div class="pv-count-row is-zero">
+                                                    <span class="inline-steppers"><span
+                                                            class="mini-btn">&minus;</span><span
+                                                            class="inline-count">0</span><span
+                                                            class="mini-btn">+</span></span>
+                                                    <span>Drone</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="button" class="inline-add-btn" id="addEventDayBtn"
+                                    aria-label="Add event day" title="Add event day">
+                                    +
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Deliverables -->
+                    <section class="sheet-section" id="pvDeliverablesSection">
+                        <h2><span>Deliverables</span></h2>
+                        <ul class="pv-items" id="pvItems"></ul>
+                        <button type="button" class="inline-add-btn edit-only no-print" id="addItemBtn"
+                            aria-label="Add deliverable" title="Add deliverable">
+                            +
+                        </button>
+                        <div class="deliv-suggestions edit-only no-print" id="delivSuggestions"
+                            aria-label="Suggested deliverables"></div>
+                    </section>
+
+                    <!-- Footer: Company name -->
+                    <footer class="sheet-footer" id="pvFooterWrap">
+                        <span class="preview-only" id="pvFooter"></span>
+                        <div class="footer-edit edit-only no-print">
+                            <input type="text" class="footer-input inline-input" id="studioName"
+                                placeholder="Your Company Name" autocomplete="off"
+                                aria-label="Photography company name" />
+                        </div>
+                    </footer>
+
+                    <div class="mandala-wrap" aria-hidden="true">
+                        <img src="https://ik.imagekit.io/d3ycnoiwd/PrantikWebsite/mandala-white.png" alt=""
+                            class="mandala-corner" />
+                    </div>
+                </article>
             </div>
 
             <section class="desktop-preview-pane no-print" id="desktopPreviewPane" aria-label="Live quotation preview">
                 <div class="theme-picker" id="themePicker" role="radiogroup" aria-label="Color theme">
                     <span class="theme-picker-title">Theme</span>
-                    <button type="button" class="theme-swatch is-active" data-theme-choice="royal" aria-label="Royal theme" aria-pressed="true">
-                        <span class="swatch-dot" style="background: linear-gradient(135deg, #ede0c2 50%, #6b1f2e 50%)"></span>
+                    <button type="button" class="theme-swatch is-active" data-theme-choice="royal"
+                        aria-label="Royal theme" aria-pressed="true">
+                        <span class="swatch-dot"
+                            style="background: linear-gradient(135deg, #ede0c2 50%, #6b1f2e 50%)"></span>
                         <span class="swatch-name">Royal</span>
                     </button>
-                    <button type="button" class="theme-swatch" data-theme-choice="sage" aria-label="Sage theme" aria-pressed="false">
-                        <span class="swatch-dot" style="background: linear-gradient(135deg, #d8e5d7 50%, #234c3a 50%)"></span>
+                    <button type="button" class="theme-swatch" data-theme-choice="sage" aria-label="Sage theme"
+                        aria-pressed="false">
+                        <span class="swatch-dot"
+                            style="background: linear-gradient(135deg, #d8e5d7 50%, #234c3a 50%)"></span>
                         <span class="swatch-name">Sage</span>
                     </button>
-                    <button type="button" class="theme-swatch" data-theme-choice="sapphire" aria-label="Navy theme" aria-pressed="false">
-                        <span class="swatch-dot" style="background: linear-gradient(135deg, #d7e2f0 50%, #1b355e 50%)"></span>
+                    <button type="button" class="theme-swatch" data-theme-choice="sapphire" aria-label="Navy theme"
+                        aria-pressed="false">
+                        <span class="swatch-dot"
+                            style="background: linear-gradient(135deg, #d7e2f0 50%, #1b355e 50%)"></span>
                         <span class="swatch-name">Navy</span>
                     </button>
-                    <button type="button" class="theme-swatch" data-theme-choice="terracotta" aria-label="Blush theme" aria-pressed="false">
-                        <span class="swatch-dot" style="background: linear-gradient(135deg, #f0dcd3 50%, #8c3b30 50%)"></span>
+                    <button type="button" class="theme-swatch" data-theme-choice="terracotta" aria-label="Blush theme"
+                        aria-pressed="false">
+                        <span class="swatch-dot"
+                            style="background: linear-gradient(135deg, #f0dcd3 50%, #8c3b30 50%)"></span>
                         <span class="swatch-name">Blush</span>
                     </button>
                 </div>
@@ -258,7 +303,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-    <script src="script.js"></script>
+    <script src="script.js?v=20261230o"></script>
 </body>
 
 </html>
