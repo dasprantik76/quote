@@ -35,11 +35,17 @@ const $ = (id) => document.getElementById(id);
 
 const layout = document.querySelector(".layout");
 const tabs = document.querySelectorAll(".tab");
+const desktopMQ = window.matchMedia("(min-width: 960px)");
+
+function isDesktopSplit() {
+    return desktopMQ.matches;
+}
 
 function save() {
     try {
         localStorage.setItem(KEY, JSON.stringify(state));
     } catch { }
+    syncDesktopPreview();
 }
 
 function updateTabIndicator(instant = false) {
@@ -69,7 +75,7 @@ function setView(view) {
 }
 
 function isEdit() {
-    return layout.dataset.view === "edit";
+    return isDesktopSplit() || layout.dataset.view === "edit";
 }
 
 function fmtPrice(val, fallback = "₹0") {
@@ -729,6 +735,204 @@ function renderFooter() {
     sizeFooterInput($("studioName"));
 }
 
+function ensureDesktopPreviewChrome(pvSheet) {
+    let body = pvSheet.querySelector(".desktop-preview-body");
+    if (body) return body;
+
+    const realArch = document.querySelector("#sheet .gate-arch");
+    if (realArch) {
+        pvSheet.appendChild(realArch.cloneNode(true));
+    }
+
+    body = document.createElement("div");
+    body.className = "desktop-preview-body";
+    pvSheet.appendChild(body);
+
+    const mandalaWrap = document.createElement("div");
+    mandalaWrap.className = "mandala-wrap";
+    mandalaWrap.setAttribute("aria-hidden", "true");
+    const mImg = document.createElement("img");
+    mImg.src = MANDALA_URL;
+    mImg.alt = "";
+    mImg.className = "mandala-corner";
+    mandalaWrap.appendChild(mImg);
+    pvSheet.appendChild(mandalaWrap);
+
+    return body;
+}
+
+function syncDesktopPreview() {
+    const pvSheet = $("desktopPreviewSheet");
+    if (!pvSheet || !isDesktopSplit()) return;
+
+    const body = ensureDesktopPreviewChrome(pvSheet);
+
+    const isTextMode = state.headerMode === "text";
+    const headerText = (state.headerText || "").trim();
+    const logoSrc = state.logo || "";
+    const showLogo = !isTextMode && Boolean(logoSrc);
+    const showHeaderText = isTextMode && Boolean(headerText);
+
+    const clientName = (state.client || "").trim();
+    const showTitle = Boolean(clientName);
+    const priceNote = (state.priceNote || "").trim();
+    const isDayMode = state.scheduleMode === "day";
+
+    const daysToRender = state.days.filter(
+        (day) =>
+            (Number(day.photo) || 0) > 0 ||
+            (Number(day.cine) || 0) > 0 ||
+            (Number(day.drone) || 0) > 0
+    );
+
+    const visibleItems = state.items.filter((s) => s.trim());
+    const studioName = (state.studioName || "").trim();
+
+    body.innerHTML = "";
+
+    // Logo / Bold Header Text
+    const logoDiv = document.createElement("div");
+    logoDiv.className = "sheet-logo";
+    if (!showLogo && !showHeaderText) logoDiv.hidden = true;
+    if (showLogo) {
+        const img = document.createElement("img");
+        img.src = logoSrc;
+        img.alt = "Studio logo";
+        logoDiv.appendChild(img);
+    } else if (showHeaderText) {
+        const p = document.createElement("p");
+        p.className = "pv-header-text";
+        p.textContent = headerText;
+        logoDiv.appendChild(p);
+    }
+    body.appendChild(logoDiv);
+
+    // Title line
+    const titleEl = document.createElement("h1");
+    titleEl.className = "sheet-client";
+    titleEl.hidden = !showTitle;
+    titleEl.appendChild(document.createTextNode("Quotation for "));
+    const clientSpan = document.createElement("span");
+    clientSpan.style.color = "var(--royal)";
+    clientSpan.textContent = clientName;
+    titleEl.appendChild(clientSpan);
+    body.appendChild(titleEl);
+
+    // Price block
+    const priceDiv = document.createElement("div");
+    priceDiv.className = "sheet-price";
+    const strong = document.createElement("strong");
+    strong.className = "pv-price-val";
+    strong.textContent = fmtPrice(state.price);
+    priceDiv.appendChild(strong);
+    if (priceNote) {
+        const noteP = document.createElement("p");
+        noteP.className = "price-note";
+        noteP.textContent = priceNote;
+        priceDiv.appendChild(noteP);
+    }
+    body.appendChild(priceDiv);
+
+    // Shooting section
+    if (daysToRender.length > 0) {
+        const shootSec = document.createElement("section");
+        shootSec.className = "sheet-section";
+        shootSec.innerHTML = "<h2><span>Shooting</span></h2>";
+        const wrap = document.createElement("div");
+        wrap.className = "shoot-table-wrap";
+        const table = document.createElement("table");
+        table.className = "shoot-table";
+        const tbody = document.createElement("tbody");
+
+        daysToRender.forEach((day, visibleIdx) => {
+            const tr = document.createElement("tr");
+            const leftSpacer = document.createElement("td");
+            leftSpacer.className = "td-spacer";
+
+            const tdDate = document.createElement("td");
+            tdDate.className = "td-date-cell";
+            const dateCol = document.createElement("div");
+            dateCol.className = "date-col";
+            if (isDayMode) {
+                dateCol.innerHTML = `
+                    <span class="date-col-month">DAY</span>
+                    <span class="date-col-day">${visibleIdx + 1}</span>
+                `;
+            } else {
+                dateCol.innerHTML = createDateMarkup(day.date);
+            }
+            tdDate.appendChild(dateCol);
+
+            const tdCrew = document.createElement("td");
+            tdCrew.className = "td-crew-cell";
+            const lines = document.createElement("div");
+            lines.className = "crew-lines";
+            [
+                ["photo", "Photographer", "Photographers"],
+                ["cine", "Cinematographer", "Cinematographers"],
+                ["drone", "Drone", "Drones"],
+            ].forEach(([key, singular, pluralWord]) => {
+                const count = Math.max(0, Number(day[key]) || 0);
+                if (count === 0) return;
+                const row = document.createElement("div");
+                row.className = "pv-count-row";
+                row.textContent = `${count} ${plural(count, singular, pluralWord)}`;
+                lines.appendChild(row);
+            });
+            tdCrew.appendChild(lines);
+
+            const rightSpacer = document.createElement("td");
+            rightSpacer.className = "td-spacer";
+            tr.append(leftSpacer, tdDate, tdCrew, rightSpacer);
+            tbody.appendChild(tr);
+        });
+
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        shootSec.appendChild(wrap);
+        body.appendChild(shootSec);
+    }
+
+    // Deliverables section
+    if (visibleItems.length > 0) {
+        const delivSec = document.createElement("section");
+        delivSec.className = "sheet-section";
+        delivSec.innerHTML = "<h2><span>Deliverables</span></h2>";
+        const ul = document.createElement("ul");
+        ul.className = "pv-items";
+        visibleItems.forEach((text) => {
+            const li = document.createElement("li");
+            const itemBody = document.createElement("span");
+            itemBody.className = "deliv-text";
+            text.trim().split(/(\([^)]*\))/g).forEach((part) => {
+                if (!part) return;
+                if (part.startsWith("(") && part.endsWith(")")) {
+                    const note = document.createElement("span");
+                    note.className = "deliv-note";
+                    note.textContent = part;
+                    itemBody.appendChild(note);
+                } else {
+                    itemBody.appendChild(document.createTextNode(part));
+                }
+            });
+            li.appendChild(itemBody);
+            ul.appendChild(li);
+        });
+        delivSec.appendChild(ul);
+        body.appendChild(delivSec);
+    }
+
+    // Footer
+    const footer = document.createElement("footer");
+    footer.className = "sheet-footer";
+    const footerSpan = document.createElement("span");
+    footerSpan.style.display = "inline-block";
+    footerSpan.style.minHeight = "1.25em";
+    footerSpan.textContent = studioName;
+    footer.appendChild(footerSpan);
+    body.appendChild(footer);
+}
+
 function render() {
     renderHeaderAndPrice();
     renderDays();
@@ -736,6 +940,7 @@ function render() {
     renderLogo();
     renderFooter();
     sizeAllTextInputs();
+    syncDesktopPreview();
 }
 
 // Events
@@ -1019,8 +1224,9 @@ async function downloadMobilePdf() {
     btn.disabled = true;
     btn.textContent = "Generating PDF...";
 
+    const desktopSplit = isDesktopSplit();
     const prevView = layout.dataset.view;
-    if (prevView !== "preview") {
+    if (!desktopSplit && prevView !== "preview") {
         layout.dataset.view = "preview";
         render();
     }
@@ -1062,11 +1268,22 @@ async function downloadMobilePdf() {
         }
 
         // Clone the clean preview sheet inside the mobile poster frame
-        const sheetClone = $("sheet").cloneNode(true);
+        const sourceSheet = desktopSplit && $("desktopPreviewSheet") ? $("desktopPreviewSheet") : $("sheet");
+        const sheetClone = sourceSheet.cloneNode(true);
         sheetClone.removeAttribute("id");
+        sheetClone.classList.remove("desktop-preview-sheet");
+        sheetClone.style.removeProperty("--phone-scale");
         sheetClone.style.position = "relative";
         sheetClone.style.zIndex = "1";
+        sheetClone.style.width = "100%";
+        sheetClone.style.maxWidth = "none";
+        sheetClone.style.minHeight = "0";
+        sheetClone.style.margin = "0";
         sheetClone.style.padding = "0";
+        sheetClone.style.border = "0";
+        sheetClone.style.borderRadius = "0";
+        sheetClone.style.boxShadow = "none";
+        sheetClone.style.background = "transparent";
         sheetClone.style.borderBottom = "0";
         sheetClone.style.overflow = "visible";
         const cloneArch = sheetClone.querySelector(".gate-arch");
@@ -1096,7 +1313,7 @@ async function downloadMobilePdf() {
             cloneTitle.style.fontSize = "20px";
             cloneTitle.style.lineHeight = "1.2";
         }
-        const cloneFinalPrice = sheetClone.querySelector("#pvPrice");
+        const cloneFinalPrice = sheetClone.querySelector("#pvPrice, .pv-price-val");
         if (cloneFinalPrice) {
             cloneFinalPrice.style.fontSize = "38px";
         }
@@ -1149,7 +1366,7 @@ async function downloadMobilePdf() {
         window.print();
     } finally {
         if (frame) frame.remove();
-        if (prevView !== "preview") {
+        if (!desktopSplit && prevView !== "preview") {
             layout.dataset.view = prevView;
             render();
         }
@@ -1183,11 +1400,36 @@ window.addEventListener("afterprint", () => {
     viewBeforePrint = null;
 });
 
+function syncPhoneScale() {
+    const screen = document.querySelector(".phone-screen");
+    const pvSheet = $("desktopPreviewSheet");
+    if (!screen || !pvSheet || !isDesktopSplit()) return;
+    const screenW = screen.clientWidth;
+    if (screenW > 0) {
+        const scale = screenW / 390;
+        pvSheet.style.setProperty("--phone-scale", String(scale));
+    }
+}
+
+function handleDesktopModeChange() {
+    render();
+    syncPhoneScale();
+    updateTabIndicator(true);
+    syncActionsHeight();
+    updateBottomBlur();
+}
+
+if (typeof desktopMQ.addEventListener === "function") {
+    desktopMQ.addEventListener("change", handleDesktopModeChange);
+} else if (typeof desktopMQ.addListener === "function") {
+    desktopMQ.addListener(handleDesktopModeChange);
+}
+
 function syncActionsHeight() {
     const app = document.querySelector(".app");
     const actions = document.querySelector(".actions");
     if (!app || !actions) return;
-    if (isEdit()) {
+    if (isDesktopSplit() || isEdit()) {
         app.style.removeProperty("--actions-height");
         return;
     }
@@ -1207,6 +1449,7 @@ function updateBottomBlur() {
 
 window.addEventListener("scroll", updateBottomBlur, { passive: true });
 window.addEventListener("resize", () => {
+    syncPhoneScale();
     updateTabIndicator(true);
     sizeAllTextInputs();
     syncActionsHeight();
@@ -1214,9 +1457,11 @@ window.addEventListener("resize", () => {
 }, { passive: true });
 
 render();
+syncPhoneScale();
 updateTabIndicator(true);
 syncActionsHeight();
 requestAnimationFrame(() => {
+    syncPhoneScale();
     updateTabIndicator(true);
     sizeAllTextInputs();
     syncActionsHeight();
@@ -1225,6 +1470,7 @@ requestAnimationFrame(() => {
 
 if (document.fonts?.ready) {
     document.fonts.ready.then(() => {
+        syncPhoneScale();
         sizeAllTextInputs();
         updateTabIndicator(true);
         syncActionsHeight();

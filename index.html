@@ -28,7 +28,9 @@
         </header>
 
         <main class="layout" data-view="preview">
-            <article class="sheet" id="sheet">
+            <div class="split-edit-pane">
+                <div class="pane-label no-print">Editor</div>
+                <article class="sheet" id="sheet">
                 <!-- Reset button (Edit mode only, top-right corner) -->
                 <button
                     type="button"
@@ -191,6 +193,18 @@
                     <img src="https://ik.imagekit.io/d3ycnoiwd/PrantikWebsite/mandala-white.png" alt="" class="mandala-corner" />
                 </div>
             </article>
+            </div>
+
+            <section class="desktop-preview-pane no-print" id="desktopPreviewPane" aria-label="Live quotation preview">
+                <div class="pane-label">Live Preview</div>
+                <div class="phone-mockup">
+                    <div class="phone-island" aria-hidden="true"></div>
+                    <div class="phone-screen">
+                        <article class="sheet desktop-preview-sheet" id="desktopPreviewSheet"></article>
+                    </div>
+                    <div class="phone-home-bar" aria-hidden="true"></div>
+                </div>
+            </section>
 
             <div class="bottom-blur no-print" aria-hidden="true">
                 <div class="blur-layer"></div>
