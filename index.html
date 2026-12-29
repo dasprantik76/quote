@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600;1,700&family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500;1,9..144,600&display=swap"
         rel="stylesheet" />
     <link rel="stylesheet" href="style.css" />
 </head>
@@ -49,22 +49,32 @@
                 <!-- Royal scalloped arch (gate) line art -->
                 <div class="gate-arch" aria-hidden="true">
                     <svg viewBox="0 0 360 152" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <!-- Champagne fill above the scalloped arch (matching Shooting capsule) -->
+                        <!-- Fill above the scalloped arch (matching Shooting capsule) -->
                         <path
+                            class="arch-fill"
                             d="M 0 0 L 360 0 L 360 144 C 358 114 338 102 312 114 C 308 84 286 72 262 82 C 252 42 204 62 180 26 C 156 62 108 42 98 82 C 74 72 52 84 48 114 C 22 102 2 114 0 144 Z"
                             fill="#ede0c2"
+                            style="fill: var(--accent)"
                         />
                         <!-- Main scalloped Mughal arch (single seamless cubic sweep to apex) -->
                         <path
+                            class="arch-stroke"
                             d="M 0 144 C 2 114 22 102 48 114 C 52 84 74 72 98 82 C 108 42 156 62 180 26 C 204 62 252 42 262 82 C 286 72 308 84 312 114 C 338 102 358 114 360 144"
                             stroke="#b59049"
+                            style="stroke: var(--gold)"
                             stroke-width="1.5"
                             stroke-linecap="round"
                             stroke-linejoin="round"
                             opacity="0.9"
                         />
-                        <!-- Apex diamond finial (clearly visible inside champagne top) -->
-                        <polygon points="180,14 185,19.5 180,25 175,19.5" fill="#b59049" opacity="0.92" />
+                        <!-- Apex diamond finial (clearly visible inside top fill) -->
+                        <polygon
+                            class="arch-diamond"
+                            points="180,14 185,19.5 180,25 175,19.5"
+                            fill="#b59049"
+                            style="fill: var(--gold)"
+                            opacity="0.92"
+                        />
                     </svg>
                 </div>
 
@@ -133,7 +143,7 @@
                         type="text"
                         class="price-note-input inline-input edit-only"
                         id="priceNote"
-                        placeholder="Add note (optional)"
+                        placeholder="Add notes (optional)"
                         autocomplete="off"
                         aria-label="Price note"
                     />
@@ -159,10 +169,12 @@
                             <tbody id="daysBody"></tbody>
                         </table>
                         <div class="shoot-edit-list edit-only" id="daysEditList"></div>
+                        <div class="shoot-add-row edit-only no-print">
+                            <button type="button" class="inline-add-btn" id="addEventDayBtn" aria-label="Add event day" title="Add event day">
+                                +
+                            </button>
+                        </div>
                     </div>
-                    <button type="button" class="inline-add-btn edit-only no-print" id="addEventDayBtn" aria-label="Add event day" title="Add event day">
-                        +
-                    </button>
                 </section>
 
                 <!-- Deliverables -->
@@ -172,6 +184,7 @@
                     <button type="button" class="inline-add-btn edit-only no-print" id="addItemBtn" aria-label="Add deliverable" title="Add deliverable">
                         +
                     </button>
+                    <div class="deliv-suggestions edit-only no-print" id="delivSuggestions" aria-label="Suggested deliverables"></div>
                 </section>
 
                 <!-- Footer: Company name -->
@@ -182,7 +195,7 @@
                             type="text"
                             class="footer-input inline-input"
                             id="studioName"
-                            placeholder="Company Name"
+                            placeholder="Your Company Name"
                             autocomplete="off"
                             aria-label="Photography company name"
                         />
@@ -196,6 +209,25 @@
             </div>
 
             <section class="desktop-preview-pane no-print" id="desktopPreviewPane" aria-label="Live quotation preview">
+                <div class="theme-picker" id="themePicker" role="radiogroup" aria-label="Color theme">
+                    <span class="theme-picker-title">Theme</span>
+                    <button type="button" class="theme-swatch is-active" data-theme-choice="royal" aria-label="Royal theme" aria-pressed="true">
+                        <span class="swatch-dot" style="background: linear-gradient(135deg, #ede0c2 50%, #6b1f2e 50%)"></span>
+                        <span class="swatch-name">Royal</span>
+                    </button>
+                    <button type="button" class="theme-swatch" data-theme-choice="sage" aria-label="Sage theme" aria-pressed="false">
+                        <span class="swatch-dot" style="background: linear-gradient(135deg, #d8e5d7 50%, #234c3a 50%)"></span>
+                        <span class="swatch-name">Sage</span>
+                    </button>
+                    <button type="button" class="theme-swatch" data-theme-choice="sapphire" aria-label="Navy theme" aria-pressed="false">
+                        <span class="swatch-dot" style="background: linear-gradient(135deg, #d7e2f0 50%, #1b355e 50%)"></span>
+                        <span class="swatch-name">Navy</span>
+                    </button>
+                    <button type="button" class="theme-swatch" data-theme-choice="terracotta" aria-label="Blush theme" aria-pressed="false">
+                        <span class="swatch-dot" style="background: linear-gradient(135deg, #f0dcd3 50%, #8c3b30 50%)"></span>
+                        <span class="swatch-name">Blush</span>
+                    </button>
+                </div>
                 <div class="pane-label">Live Preview</div>
                 <div class="phone-mockup">
                     <div class="phone-island" aria-hidden="true"></div>

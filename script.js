@@ -1,6 +1,14 @@
 const KEY = "framequote_simple_v8";
 
+const THEMES = {
+    royal: { bg: "#fbf8f1", glow: "rgba(201, 162, 90, 0.14)", gold: "#b59049", accent: "#ede0c2", ink: "#2b211a" },
+    sage: { bg: "#f4f7f3", glow: "rgba(116, 148, 119, 0.16)", gold: "#749477", accent: "#d8e5d7", ink: "#1e2a23" },
+    sapphire: { bg: "#f2f5fa", glow: "rgba(111, 140, 181, 0.15)", gold: "#6f8cb5", accent: "#d7e2f0", ink: "#1b2433" },
+    terracotta: { bg: "#fbf4f1", glow: "rgba(194, 138, 116, 0.16)", gold: "#c28a74", accent: "#f0dcd3", ink: "#33201c" },
+};
+
 const DEFAULT = {
+    theme: "royal",
     client: "",
     studioName: "",
     showTitle: true,
@@ -121,9 +129,41 @@ function sizeToText(input, extraPx = 2, minPx = 12, fontWeight = null) {
 }
 
 function sizeClientInput(input) {
-    sizeToText(input, 2, 16);
+    sizeToText(input, 4, 16);
 }
 
+function fitHeaderText(el, maxWidth = 224, baseSize = 26, minSize = 14) {
+    if (!el) return;
+    const text = (el.textContent || "").trim();
+    if (!text) return;
+    const ctx = measureCanvas.getContext("2d");
+    ctx.font = `600 ${baseSize}px "Fraunces", Georgia, serif`;
+    // Account for letter-spacing (-0.015em)
+    const measured = ctx.measureText(text).width + Math.max(0, text.length - 1) * (-0.015 * baseSize);
+    el.style.maxWidth = `${maxWidth}px`;
+    if (measured <= maxWidth || measured === 0) {
+        el.style.fontSize = `${baseSize}px`;
+        el.style.whiteSpace = "nowrap";
+    } else {
+        const fitted = (baseSize * maxWidth) / measured;
+        if (fitted >= minSize) {
+            el.style.fontSize = `${fitted.toFixed(2)}px`;
+            el.style.whiteSpace = "nowrap";
+        } else {
+            el.style.fontSize = `${minSize}px`;
+            el.style.whiteSpace = "normal";
+        }
+    }
+}
+
+function fitMobileHeaderText() {
+    const pv = $("pvHeaderText");
+    if (!pv || pv.hidden || isDesktopSplit()) return;
+    const sheetEl = $("sheet");
+    const sheetW = sheetEl ? sheetEl.clientWidth : 358;
+    const maxW = Math.min(224, Math.max(180, Math.round(sheetW * 0.62)));
+    fitHeaderText(pv, maxW, 26, 14);
+}
 function sizeHeaderTextInput(input) {
     if (!input) return;
     sizeToText(input, 2, 24, input.value ? null : "500");
@@ -473,6 +513,84 @@ function renderDays(animateLast = false) {
     });
 }
 
+const DELIVERABLE_SUGGESTIONS = [
+    "All Photos (via Google Drive)",
+    "100 High Quality Edited Photos",
+    '1 Premium Big Size Album 12" x 36"',
+    "1 Cinematic Teaser",
+    "1 Cinematic Full Video",
+    "3 Reel Videos",
+];
+
+function addSuggestedDeliverable(text) {
+    const ul = $("pvItems");
+    if (!ul) return;
+
+    // Fill the first empty deliverable field if one already exists
+    const emptyIdx = state.items.findIndex((s) => !String(s || "").trim());
+    if (emptyIdx !== -1) {
+        state.items[emptyIdx] = text;
+        save();
+        const activeInputs = Array.from(ul.children)
+            .filter((el) => !el.classList.contains("is-collapsed"))
+            .map((el) => el.querySelector("input"));
+        if (activeInputs[emptyIdx]) {
+            activeInputs[emptyIdx].value = text;
+        }
+        renderDeliverableSuggestions();
+        return;
+    }
+
+    // Otherwise smoothly expand a new row with the suggested text
+    state.items.push(text);
+    save();
+    const li = buildEditDeliverableItem(ul, text, true);
+    ul.appendChild(li);
+    updateEditDeliverableMeta();
+    li.getBoundingClientRect();
+    li.classList.remove("is-collapsed");
+}
+
+function renderDeliverableSuggestions() {
+    const wrap = $("delivSuggestions");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    if (!isEdit()) return;
+
+    const existing = new Set(
+        state.items.map((s) => String(s || "").trim().toLowerCase()).filter(Boolean)
+    );
+
+    DELIVERABLE_SUGGESTIONS.forEach((label) => {
+        if (existing.has(label.toLowerCase())) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "deliv-chip";
+
+        const plus = document.createElement("span");
+        plus.className = "deliv-chip-plus";
+        plus.textContent = "+";
+        btn.appendChild(plus);
+
+        const body = document.createElement("span");
+        label.split(/(\([^)]*\))/g).forEach((part) => {
+            if (!part) return;
+            if (part.startsWith("(") && part.endsWith(")")) {
+                const note = document.createElement("span");
+                note.className = "deliv-chip-note";
+                note.textContent = part;
+                body.appendChild(note);
+            } else {
+                body.appendChild(document.createTextNode(part));
+            }
+        });
+        btn.appendChild(body);
+
+        btn.addEventListener("click", () => addSuggestedDeliverable(label));
+        wrap.appendChild(btn);
+    });
+}
+
 function updateEditDeliverableMeta() {
     const ul = $("pvItems");
     if (!ul) return;
@@ -483,6 +601,7 @@ function updateEditDeliverableMeta() {
         const del = li.querySelector(".mini-del");
         if (del) del.disabled = state.items.length <= 1;
     });
+    renderDeliverableSuggestions();
 }
 
 function getActiveDelivIndex(ul, li) {
@@ -511,6 +630,7 @@ function buildEditDeliverableItem(ul, text, startCollapsed = false) {
         if (idx !== -1) {
             state.items[idx] = e.target.value;
             save();
+            renderDeliverableSuggestions();
         }
     });
 
@@ -590,6 +710,7 @@ function renderDeliverables(animateLast = false) {
         li.appendChild(body);
         ul.appendChild(li);
     });
+    renderDeliverableSuggestions();
 }
 
 function renderLogo() {
@@ -611,6 +732,7 @@ function renderLogo() {
     $("pvLogo").hidden = isTextMode || !hasLogo;
     $("pvHeaderText").hidden = !isTextMode || !hasText;
     $("pvHeaderText").textContent = headerText;
+    fitMobileHeaderText();
 
     // Edit elements
     $("logoEditorWrap").hidden = isTextMode;
@@ -803,6 +925,7 @@ function syncDesktopPreview() {
         const p = document.createElement("p");
         p.className = "pv-header-text";
         p.textContent = headerText;
+        fitHeaderText(p, 224, 26, 14);
         logoDiv.appendChild(p);
     }
     body.appendChild(logoDiv);
@@ -933,7 +1056,19 @@ function syncDesktopPreview() {
     body.appendChild(footer);
 }
 
+function applyTheme() {
+    const key = THEMES[state.theme] ? state.theme : "royal";
+    state.theme = key;
+    document.documentElement.dataset.theme = key;
+    document.querySelectorAll(".theme-swatch").forEach((btn) => {
+        const active = btn.dataset.themeChoice === key;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+    });
+}
+
 function render() {
+    applyTheme();
     renderHeaderAndPrice();
     renderDays();
     renderDeliverables();
@@ -961,6 +1096,7 @@ $("headerTextInput").addEventListener("input", (e) => {
     state.headerText = e.target.value;
     sizeHeaderTextInput(e.target);
     $("pvHeaderText").textContent = state.headerText.trim();
+    fitMobileHeaderText();
     save();
 });
 
@@ -1001,7 +1137,7 @@ $("price").addEventListener("input", (e) => {
         }
         try {
             input.setSelectionRange(nextPos, nextPos);
-        } catch {}
+        } catch { }
     }
 
     sizePriceInput(input);
@@ -1062,7 +1198,7 @@ function getDocumentTop(el) {
 }
 
 function scrollDeliverableOnce(el) {
-    if (!el || document.activeElement !== el) return;
+    if (!el || document.activeElement !== el || isDesktopSplit()) return;
     const vv = window.visualViewport;
     const viewTop = vv ? vv.offsetTop : 0;
     const viewHeight = vv ? vv.height : window.innerHeight;
@@ -1096,6 +1232,31 @@ function scrollDeliverableOnce(el) {
 
 function focusNewDeliverable(input) {
     if (!input) return;
+
+    if (isDesktopSplit()) {
+        input.focus({ preventScroll: true });
+        const pane = input.closest(".split-edit-pane");
+        if (pane) {
+            setTimeout(() => {
+                if (document.activeElement !== input) return;
+                const paneRect = pane.getBoundingClientRect();
+                const inputRect = input.getBoundingClientRect();
+                if (inputRect.bottom > paneRect.bottom - 56) {
+                    pane.scrollBy({
+                        top: inputRect.bottom - (paneRect.bottom - 56),
+                        behavior: "smooth",
+                    });
+                } else if (inputRect.top < paneRect.top + 24) {
+                    pane.scrollBy({
+                        top: inputRect.top - (paneRect.top + 24),
+                        behavior: "smooth",
+                    });
+                }
+            }, 60);
+        }
+        return;
+    }
+
     const vv = window.visualViewport;
     const keyboardAlreadyOpen = Boolean(vv && window.innerHeight - vv.height > 80);
 
@@ -1178,6 +1339,16 @@ $("removeLogoBtn").addEventListener("click", () => {
     renderLogo();
 });
 
+document.querySelectorAll(".theme-swatch").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        const choice = btn.dataset.themeChoice;
+        if (!THEMES[choice]) return;
+        state.theme = choice;
+        applyTheme();
+        save();
+    });
+});
+
 tabs.forEach((t) => t.addEventListener("click", () => setView(t.dataset.view)));
 
 const MANDALA_URL = "https://ik.imagekit.io/d3ycnoiwd/PrantikWebsite/mandala-white.png";
@@ -1245,13 +1416,14 @@ async function downloadMobilePdf() {
         frame.style.boxSizing = "border-box";
         frame.style.overflow = "hidden";
         frame.style.borderBottom = "0";
+        const activeTheme = THEMES[state.theme] || THEMES.royal;
         frame.style.background =
-            "radial-gradient(circle at 85% 8%, rgba(201, 162, 90, 0.14), transparent 46%), #fbf8f1";
-        frame.style.color = "#2b211a";
+            `radial-gradient(circle at 85% 8%, ${activeTheme.glow}, transparent 46%), ${activeTheme.bg}`;
+        frame.style.color = activeTheme.ink;
         frame.style.fontFamily = '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif';
 
-        // Bottom-center anchored rotated gold mandala (pre-tinted on canvas so html2canvas renders it crisply)
-        const mandalaData = await makeTintedMandalaDataUrl(MANDALA_URL, "#b59049", 0.52);
+        // Bottom-center anchored rotated mandala tinted to match active theme
+        const mandalaData = await makeTintedMandalaDataUrl(MANDALA_URL, activeTheme.gold, 0.52);
         if (mandalaData) {
             const mImg = document.createElement("img");
             mImg.src = mandalaData;
@@ -1289,7 +1461,19 @@ async function downloadMobilePdf() {
         const cloneArch = sheetClone.querySelector(".gate-arch");
         if (cloneArch) {
             cloneArch.style.width = "calc(100% + 40px)";
-            cloneArch.style.margin = "0 -20px -44px";
+            cloneArch.style.margin = "0 -20px -68px";
+            cloneArch.querySelectorAll(".arch-fill").forEach((el) => {
+                el.setAttribute("fill", activeTheme.accent);
+                el.style.fill = activeTheme.accent;
+            });
+            cloneArch.querySelectorAll(".arch-stroke").forEach((el) => {
+                el.setAttribute("stroke", activeTheme.gold);
+                el.style.stroke = activeTheme.gold;
+            });
+            cloneArch.querySelectorAll(".arch-diamond").forEach((el) => {
+                el.setAttribute("fill", activeTheme.gold);
+                el.style.fill = activeTheme.gold;
+            });
         }
         sheetClone.querySelectorAll(".edit-only, .no-print, .mandala-wrap").forEach((el) => el.remove());
         sheetClone.querySelectorAll(".preview-only").forEach((el) => {
@@ -1310,8 +1494,12 @@ async function downloadMobilePdf() {
         // Ensure title matches mobile preview scale cleanly inside 390px
         const cloneTitle = sheetClone.querySelector(".sheet-client");
         if (cloneTitle) {
-            cloneTitle.style.fontSize = "20px";
-            cloneTitle.style.lineHeight = "1.2";
+            cloneTitle.style.fontSize = "24px";
+            cloneTitle.style.lineHeight = "1.18";
+        }
+        const cloneHeaderText = sheetClone.querySelector(".pv-header-text");
+        if (cloneHeaderText) {
+            fitHeaderText(cloneHeaderText, 224, 26, 14);
         }
         const cloneFinalPrice = sheetClone.querySelector("#pvPrice, .pv-price-val");
         if (cloneFinalPrice) {
@@ -1325,7 +1513,7 @@ async function downloadMobilePdf() {
             scale: 4,
             useCORS: true,
             allowTaint: false,
-            backgroundColor: "#fbf8f1",
+            backgroundColor: activeTheme.bg,
             width: 390,
             windowWidth: 390,
         });
@@ -1405,13 +1593,20 @@ function syncPhoneScale() {
     const pvSheet = $("desktopPreviewSheet");
     if (!screen || !pvSheet || !isDesktopSplit()) return;
     const screenW = screen.clientWidth;
-    if (screenW > 0) {
+    const screenH = screen.clientHeight;
+    if (screenW > 0 && screenH > 0) {
         const scale = screenW / 390;
         pvSheet.style.setProperty("--phone-scale", String(scale));
+        // Set exact unzoomed min-height in px so empty/short quotes always fill to the bottom edge
+        pvSheet.style.minHeight = `${Math.ceil(screenH / scale)}px`;
     }
 }
 
 function handleDesktopModeChange() {
+    if (isDesktopSplit()) {
+        document.body.style.paddingBottom = "";
+        window.scrollTo(0, 0);
+    }
     render();
     syncPhoneScale();
     updateTabIndicator(true);
@@ -1472,6 +1667,8 @@ if (document.fonts?.ready) {
     document.fonts.ready.then(() => {
         syncPhoneScale();
         sizeAllTextInputs();
+        fitMobileHeaderText();
+        syncDesktopPreview();
         updateTabIndicator(true);
         syncActionsHeight();
         updateBottomBlur();
