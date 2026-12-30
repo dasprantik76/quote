@@ -7,20 +7,77 @@ const THEMES = {
     terracotta: { bg: "#fbf4f1", glow: "rgba(194, 138, 116, 0.16)", gold: "#c28a74", accent: "#f0dcd3", primary: "#8c3b30", ink: "#33201c" },
 };
 
+function createBlankPage() {
+    return {
+        theme: "royal",
+        client: "",
+        studioName: "",
+        scheduleMode: "date",
+        headerMode: "logo",
+        headerText: "",
+        price: "",
+        priceNote: "",
+        logo: "",
+        logoScale: 100,
+        days: [{ date: "", photo: 0, cine: 0, drone: 0 }],
+        items: [""],
+    };
+}
+
+function normalizePage(p, fallback = {}) {
+    const src = p && typeof p === "object" ? p : {};
+    return {
+        theme: THEMES[src.theme] ? src.theme : (THEMES[fallback.theme] ? fallback.theme : "royal"),
+        client: typeof src.client === "string" ? src.client : (typeof fallback.client === "string" ? fallback.client : ""),
+        studioName: typeof src.studioName === "string" ? src.studioName : (typeof fallback.studioName === "string" ? fallback.studioName : ""),
+        scheduleMode: src.scheduleMode === "day" ? "day" : (src.scheduleMode === "date" ? "date" : (fallback.scheduleMode === "day" ? "day" : "date")),
+        headerMode: src.headerMode === "text" ? "text" : (src.headerMode === "logo" ? "logo" : (fallback.headerMode === "text" ? "text" : "logo")),
+        headerText: typeof src.headerText === "string" ? src.headerText : (typeof fallback.headerText === "string" ? fallback.headerText : ""),
+        price: src.price ?? fallback.price ?? "",
+        priceNote: src.priceNote ?? fallback.priceNote ?? "",
+        logo: typeof src.logo === "string" ? src.logo : (typeof fallback.logo === "string" ? fallback.logo : ""),
+        logoScale: Number.isFinite(Number(src.logoScale)) ? Number(src.logoScale) : (Number.isFinite(Number(fallback.logoScale)) ? Number(fallback.logoScale) : 100),
+        days: Array.isArray(src.days) && src.days.length
+            ? src.days
+            : (Array.isArray(fallback.days) && fallback.days.length ? structuredClone(fallback.days) : [{ date: "", photo: 0, cine: 0, drone: 0 }]),
+        items: Array.isArray(src.items) && src.items.length
+            ? src.items
+            : (Array.isArray(fallback.items) && fallback.items.length ? structuredClone(fallback.items) : [""]),
+    };
+}
+
+function syncLogoAcrossPages() {
+    if (!Array.isArray(state.pages)) return;
+    const logoVal = state.logo || "";
+    const scaleVal = getLogoScale(state.logoScale);
+    state.pages.forEach((p) => {
+        p.logo = logoVal;
+        p.logoScale = scaleVal;
+    });
+}
+
+function copyPageToState(target) {
+    state.theme = THEMES[target.theme] ? target.theme : "royal";
+    state.client = target.client || "";
+    state.studioName = target.studioName || "";
+    state.scheduleMode = target.scheduleMode === "day" ? "day" : "date";
+    state.headerMode = target.headerMode === "text" ? "text" : "logo";
+    state.headerText = target.headerText || "";
+    state.price = target.price || "";
+    state.priceNote = target.priceNote || "";
+    state.logo = target.logo || "";
+    state.logoScale = Number.isFinite(Number(target.logoScale)) ? Number(target.logoScale) : 100;
+    state.days = Array.isArray(target.days) && target.days.length
+        ? target.days
+        : [{ date: "", photo: 0, cine: 0, drone: 0 }];
+    state.items = Array.isArray(target.items) && target.items.length ? target.items : [""];
+}
+
 const DEFAULT = {
-    theme: "royal",
-    client: "",
-    studioName: "",
+    ...createBlankPage(),
     showTitle: true,
-    scheduleMode: "date",
-    headerMode: "logo",
-    headerText: "",
-    price: "",
-    priceNote: "",
-    logo: "",
-    logoScale: 100,
-    days: [{ date: "", photo: 0, cine: 0, drone: 0 }],
-    items: [""],
+    activePage: 0,
+    pages: [createBlankPage()],
 };
 
 function load() {
@@ -28,12 +85,22 @@ function load() {
         const raw = localStorage.getItem(KEY);
         if (!raw) return structuredClone(DEFAULT);
         const parsed = JSON.parse(raw);
-        return {
+        const base = {
             ...structuredClone(DEFAULT),
             ...parsed,
-            days: Array.isArray(parsed.days) ? parsed.days : [],
-            items: Array.isArray(parsed.items) ? parsed.items : [],
         };
+        if (!Array.isArray(parsed.pages) || parsed.pages.length === 0) {
+            base.pages = [normalizePage(base)];
+            base.activePage = 0;
+        } else {
+            // Migrate any legacy pages missing per-page preferences cleanly
+            base.pages = parsed.pages.map((p) => normalizePage(p, base));
+            const idx = Math.max(0, Math.min(base.pages.length - 1, Number(parsed.activePage) || 0));
+            base.activePage = idx;
+            const active = base.pages[idx];
+            Object.assign(base, active);
+        }
+        return base;
     } catch {
         return structuredClone(DEFAULT);
     }
@@ -50,7 +117,239 @@ function isDesktopSplit() {
     return desktopMQ.matches;
 }
 
+function syncCurrentPageData() {
+    if (!Array.isArray(state.pages) || !state.pages.length) {
+        state.pages = [createBlankPage()];
+        state.activePage = 0;
+    }
+    const idx = Math.max(0, Math.min(state.pages.length - 1, Number(state.activePage) || 0));
+    state.activePage = idx;
+    state.pages[idx] = {
+        theme: THEMES[state.theme] ? state.theme : "royal",
+        client: state.client || "",
+        studioName: state.studioName || "",
+        scheduleMode: state.scheduleMode === "day" ? "day" : "date",
+        headerMode: state.headerMode === "text" ? "text" : "logo",
+        headerText: state.headerText || "",
+        price: state.price || "",
+        priceNote: state.priceNote || "",
+        logo: state.logo || "",
+        logoScale: Number.isFinite(Number(state.logoScale)) ? Number(state.logoScale) : 100,
+        days: state.days,
+        items: state.items,
+    };
+}
+
+function switchToPage(idx) {
+    if (!Array.isArray(state.pages) || idx < 0 || idx >= state.pages.length) return;
+    syncCurrentPageData();
+    state.activePage = idx;
+    copyPageToState(state.pages[idx]);
+    save();
+    render();
+    const editPane = document.querySelector(".split-edit-pane");
+    const phoneScreen = document.querySelector(".phone-screen");
+    if (editPane) editPane.scrollTo({ top: 0, behavior: "smooth" });
+    if (phoneScreen) {
+        const targetPageEl = document.querySelector(`.desktop-preview-page[data-page-idx="${idx}"]`);
+        if (targetPageEl && idx > 0) {
+            const screenRect = phoneScreen.getBoundingClientRect();
+            const targetRect = targetPageEl.getBoundingClientRect();
+            const nextTop = phoneScreen.scrollTop + (targetRect.top - screenRect.top);
+            phoneScreen.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
+        } else {
+            phoneScreen.scrollTo({ top: 0, behavior: "smooth" });
+        }
+    }
+}
+
+const PAGE_ANIM_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const PAGE_ANIM_DUR = 280;
+
+function capturePagesSnapshot() {
+    if (!isDesktopSplit()) return null;
+    const panel = $("desktopPagesPanel");
+    const list = $("desktopPagesList");
+    if (!panel || !list) return null;
+    const label = panel.querySelector(".pages-panel-label");
+    const addBtn = $("addPageBtn");
+    const dupBtn = $("dupPageBtn");
+    const getTop = (el) => (el ? el.getBoundingClientRect().top : null);
+    return {
+        labelTop: getTop(label),
+        addTop: getTop(addBtn),
+        dupTop: getTop(dupBtn),
+        itemTops: Array.from(list.children).map((el) => el.getBoundingClientRect().top),
+    };
+}
+
+function animateShiftY(el, firstTop) {
+    if (!el || firstTop == null || typeof el.animate !== "function") return;
+    const lastTop = el.getBoundingClientRect().top;
+    const dy = firstTop - lastTop;
+    if (Math.abs(dy) < 0.5) return;
+    el.animate(
+        [{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }],
+        { duration: PAGE_ANIM_DUR, easing: PAGE_ANIM_EASE }
+    );
+}
+
+function playPagesFlip(snapshot, mode, idx) {
+    if (!snapshot || !isDesktopSplit()) return;
+    const panel = $("desktopPagesPanel");
+    const list = $("desktopPagesList");
+    if (!panel || !list) return;
+
+    animateShiftY(panel.querySelector(".pages-panel-label"), snapshot.labelTop);
+    animateShiftY($("addPageBtn"), snapshot.addTop);
+    animateShiftY($("dupPageBtn"), snapshot.dupTop);
+
+    const newItems = Array.from(list.children);
+    newItems.forEach((el, newIdx) => {
+        if (mode === "add") {
+            if (newIdx === idx) {
+                if (typeof el.animate === "function") {
+                    el.animate(
+                        [
+                            { opacity: 0, transform: "scale(0.68)" },
+                            { opacity: 1, transform: "scale(1)" },
+                        ],
+                        { duration: PAGE_ANIM_DUR, easing: PAGE_ANIM_EASE }
+                    );
+                }
+                return;
+            }
+            const oldIdx = newIdx < idx ? newIdx : newIdx - 1;
+            animateShiftY(el, snapshot.itemTops[oldIdx]);
+        } else if (mode === "delete") {
+            const oldIdx = newIdx < idx ? newIdx : newIdx + 1;
+            animateShiftY(el, snapshot.itemTops[oldIdx]);
+        }
+    });
+}
+
+function spawnDeletedPageGhost(el) {
+    if (!el || !isDesktopSplit() || typeof el.animate !== "function") return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const ghost = el.cloneNode(true);
+    ghost.querySelectorAll(".page-del-btn").forEach((b) => b.remove());
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.style.position = "fixed";
+    ghost.style.left = `${rect.left}px`;
+    ghost.style.top = `${rect.top}px`;
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+    ghost.style.margin = "0";
+    ghost.style.pointerEvents = "none";
+    ghost.style.zIndex = "20";
+    document.body.appendChild(ghost);
+
+    const anim = ghost.animate(
+        [
+            { opacity: 1, transform: "scale(1)" },
+            { opacity: 0, transform: "scale(0.68)" },
+        ],
+        { duration: 220, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" }
+    );
+    anim.finished.catch(() => {}).then(() => ghost.remove());
+}
+
+function addNewPage() {
+    const snap = capturePagesSnapshot();
+    syncCurrentPageData();
+    const fresh = createBlankPage();
+    const first = state.pages[0];
+    if (first) {
+        if (state.logo || first.logo) {
+            fresh.logo = state.logo || first.logo;
+            const srcScale = state.logo ? state.logoScale : first.logoScale;
+            fresh.logoScale = getLogoScale(srcScale);
+        }
+        if ((state.studioName || first.studioName || "").trim()) {
+            fresh.studioName = state.studioName || first.studioName;
+        }
+        if ((first.client || "").trim()) {
+            fresh.client = first.client;
+        }
+    }
+    const activeIdx = Math.max(0, Math.min(state.pages.length - 1, Number(state.activePage) || 0));
+    const insertIdx = activeIdx + 1;
+    state.pages.splice(insertIdx, 0, fresh);
+    switchToPage(insertIdx);
+    playPagesFlip(snap, "add", insertIdx);
+}
+
+function duplicateCurrentPage() {
+    const snap = capturePagesSnapshot();
+    syncCurrentPageData();
+    const srcIdx = Math.max(0, Math.min(state.pages.length - 1, Number(state.activePage) || 0));
+    const clone = structuredClone(state.pages[srcIdx]);
+    const insertIdx = srcIdx + 1;
+    state.pages.splice(insertIdx, 0, clone);
+    switchToPage(insertIdx);
+    playPagesFlip(snap, "add", insertIdx);
+}
+
+function deletePage(idx) {
+    if (!Array.isArray(state.pages) || state.pages.length <= 1) return;
+    const list = $("desktopPagesList");
+    const targetWrap = list ? list.children[idx] : null;
+    const snap = capturePagesSnapshot();
+    spawnDeletedPageGhost(targetWrap);
+    syncCurrentPageData();
+    state.pages.splice(idx, 1);
+    const nextIdx = Math.max(0, Math.min(state.pages.length - 1, idx >= state.pages.length ? state.pages.length - 1 : state.activePage > idx ? state.activePage - 1 : state.activePage));
+    state.activePage = nextIdx;
+    copyPageToState(state.pages[nextIdx]);
+    save();
+    render();
+    playPagesFlip(snap, "delete", idx);
+}
+
+function renderDesktopPages() {
+    const list = $("desktopPagesList");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!Array.isArray(state.pages) || !state.pages.length) {
+        state.pages = [createBlankPage()];
+        state.activePage = 0;
+    }
+    state.pages.forEach((_, idx) => {
+        const wrap = document.createElement("div");
+        wrap.className = "page-item-wrap";
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = idx === state.activePage ? "page-num-btn is-active" : "page-num-btn";
+        btn.textContent = String(idx + 1);
+        btn.setAttribute("aria-label", `Page ${idx + 1}`);
+        btn.setAttribute("aria-current", idx === state.activePage ? "page" : "false");
+        btn.addEventListener("click", () => {
+            if (idx !== state.activePage) switchToPage(idx);
+        });
+        wrap.appendChild(btn);
+
+        if (state.pages.length > 1) {
+            const del = document.createElement("button");
+            del.type = "button";
+            del.className = "page-del-btn";
+            del.innerHTML = "&times;";
+            del.setAttribute("aria-label", `Delete page ${idx + 1}`);
+            del.title = `Delete page ${idx + 1}`;
+            del.addEventListener("click", (e) => {
+                e.stopPropagation();
+                deletePage(idx);
+            });
+            wrap.appendChild(del);
+        }
+
+        list.appendChild(wrap);
+    });
+}
+
 function save() {
+    syncCurrentPageData();
     try {
         localStorage.setItem(KEY, JSON.stringify(state));
     } catch { }
@@ -130,7 +429,7 @@ function sizeToText(input, extraPx = 2, minPx = 12, fontWeight = null) {
 }
 
 function sizeClientInput(input) {
-    sizeToText(input, 4, 16);
+    sizeToText(input, 12, 16);
 }
 
 function fitHeaderText(el, maxWidth = 224, baseSize = 28, minSize = 14) {
@@ -594,7 +893,7 @@ function renderDays(animateLast = false) {
 const DELIVERABLE_SUGGESTIONS = [
     "All Photos (via Google Drive)",
     "100 High Quality Edited Photos",
-    '1 Premium Big Size Album 12" x 36"',
+    "1 Premium Big Size Album (12×36)",
     "1 Cinematic Teaser",
     "1 Cinematic Full Video",
     "3 Reel Videos",
@@ -755,7 +1054,19 @@ function renderDeliverables(animateLast = false) {
     const editing = isEdit();
 
     const visibleCount = state.items.filter((s) => s.trim()).length;
-    $("pvDeliverablesSection").hidden = !editing && visibleCount === 0;
+    $("pvDeliverablesSection").hidden = false;
+
+    if (!editing && visibleCount === 0) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className = "deliv-empty-dash-row";
+        const dash = document.createElement("span");
+        dash.className = "crew-empty-dash";
+        dash.setAttribute("aria-label", "No deliverables added");
+        emptyLi.appendChild(dash);
+        ul.appendChild(emptyLi);
+        renderDeliverableSuggestions();
+        return;
+    }
 
     state.items.forEach((text, i) => {
         if (!editing && !text.trim()) return;
@@ -791,16 +1102,16 @@ function renderDeliverables(animateLast = false) {
     renderDeliverableSuggestions();
 }
 
-function getLogoScale() {
-    const raw = Number(state.logoScale);
+function getLogoScale(rawVal = state.logoScale) {
+    const raw = Number(rawVal);
     if (!Number.isFinite(raw)) return 100;
     return Math.min(220, Math.max(50, Math.round(raw)));
 }
 
-function applyLogoSize(img, isThumb = false) {
+function applyLogoSize(img, isThumb = false, scaleOverride = state.logoScale) {
     if (!img) return;
-    const scale = getLogoScale() / 100;
-    const maxH = Math.min(isThumb ? 84 : 120, Math.round(38 * scale));
+    const scale = getLogoScale(scaleOverride) / 100;
+    const maxH = Math.min(isThumb ? 70 : 120, Math.round(38 * scale));
     const maxW = Math.min(isThumb ? 152 : 220, Math.round(140 * scale));
     img.style.maxHeight = `${maxH}px`;
     img.style.maxWidth = `${maxW}px`;
@@ -916,7 +1227,7 @@ function resizeLogoFile(file, maxWidth = 720) {
 }
 
 function shouldShowTitle() {
-    return Boolean(state.client.trim());
+    return (Number(state.activePage) || 0) === 0 && Boolean(state.client.trim());
 }
 
 function fmtPriceNumber(val) {
@@ -929,6 +1240,8 @@ function fmtPriceNumber(val) {
 }
 
 function renderHeaderAndPrice() {
+    const isFirstPage = (Number(state.activePage) || 0) === 0;
+    $("titleEditRow").hidden = !isFirstPage;
     $("pvTitleLine").hidden = !shouldShowTitle();
     $("pvClient").textContent = state.client.trim();
     $("clientName").value = state.client;
@@ -958,18 +1271,19 @@ function renderFooter() {
     sizeFooterInput($("studioName"));
 }
 
-function ensureDesktopPreviewChrome(pvSheet) {
-    let body = pvSheet.querySelector(".desktop-preview-body");
-    if (body) return body;
+function createDesktopPreviewPage(idx) {
+    const pageEl = document.createElement("div");
+    pageEl.className = "desktop-preview-page";
+    pageEl.dataset.pageIdx = String(idx);
 
     const realArch = document.querySelector("#sheet .gate-arch");
     if (realArch) {
-        pvSheet.appendChild(realArch.cloneNode(true));
+        pageEl.appendChild(realArch.cloneNode(true));
     }
 
-    body = document.createElement("div");
+    const body = document.createElement("div");
     body.className = "desktop-preview-body";
-    pvSheet.appendChild(body);
+    pageEl.appendChild(body);
 
     const mandalaWrap = document.createElement("div");
     mandalaWrap.className = "mandala-wrap";
@@ -979,32 +1293,80 @@ function ensureDesktopPreviewChrome(pvSheet) {
     mImg.alt = "";
     mImg.className = "mandala-corner";
     mandalaWrap.appendChild(mImg);
-    pvSheet.appendChild(mandalaWrap);
+    pageEl.appendChild(mandalaWrap);
 
-    return body;
+    return pageEl;
 }
 
 function syncDesktopPreview() {
     const pvSheet = $("desktopPreviewSheet");
     if (!pvSheet || !isDesktopSplit()) return;
+    syncCurrentPageData();
+    const pages = Array.isArray(state.pages) && state.pages.length ? state.pages : [state];
 
-    const body = ensureDesktopPreviewChrome(pvSheet);
+    // Add or remove stacked page containers without recreating existing arch/mandala chrome
+    while (pvSheet.children.length > pages.length) {
+        pvSheet.lastElementChild.remove();
+    }
+    while (pvSheet.children.length < pages.length) {
+        pvSheet.appendChild(createDesktopPreviewPage(pvSheet.children.length));
+    }
 
-    const isTextMode = state.headerMode === "text";
-    const headerText = (state.headerText || "").trim();
-    const logoSrc = state.logo || "";
+    pages.forEach((pageData, idx) => {
+        const pageEl = pvSheet.children[idx];
+        pageEl.dataset.pageIdx = String(idx);
+        const pageThemeKey = THEMES[pageData.theme] ? pageData.theme : "royal";
+        pageEl.dataset.theme = pageThemeKey;
+        const body = pageEl.querySelector(".desktop-preview-body");
+        if (body) buildPreviewBodyInto(body, pageData, idx);
+    });
+    updatePreviewPageIndicator();
+}
+
+function updatePreviewPageIndicator() {
+    const numEl = $("previewPageNum");
+    const totalEl = $("previewPageTotal");
+    const screen = document.querySelector(".phone-screen");
+    const pvSheet = $("desktopPreviewSheet");
+    if (!numEl || !totalEl || !screen || !pvSheet || !isDesktopSplit()) return;
+
+    const pages = Array.from(pvSheet.children);
+    const total = pages.length || 1;
+    let visibleIdx = 0;
+
+    if (pages.length > 1) {
+        const sRect = screen.getBoundingClientRect();
+        let bestOverlap = -1;
+        pages.forEach((el, idx) => {
+            const r = el.getBoundingClientRect();
+            const overlap = Math.min(r.bottom, sRect.bottom) - Math.max(r.top, sRect.top);
+            if (overlap > bestOverlap) {
+                bestOverlap = overlap;
+                visibleIdx = idx;
+            }
+        });
+    }
+
+    numEl.textContent = String(visibleIdx + 1);
+    totalEl.textContent = `of ${total}`;
+}
+
+function buildPreviewBodyInto(body, pageData = state, pageIdx = 0) {
+    const isFirstPage = pageIdx === 0;
+    const isTextMode = pageData.headerMode === "text";
+    const headerText = (pageData.headerText || "").trim();
+    const logoSrc = pageData.logo || "";
     const showLogo = !isTextMode && Boolean(logoSrc);
     const showHeaderText = isTextMode && Boolean(headerText);
 
-    const clientName = (state.client || "").trim();
-    const showTitle = Boolean(clientName);
-    const priceNote = (state.priceNote || "").trim();
-    const isDayMode = state.scheduleMode === "day";
+    const clientName = (pageData.client || "").trim();
+    const showTitle = isFirstPage && Boolean(clientName);
+    const priceNote = (pageData.priceNote || "").trim();
+    const isDayMode = pageData.scheduleMode === "day";
 
-    const daysToRender = state.days;
-
-    const visibleItems = state.items.filter((s) => s.trim());
-    const studioName = (state.studioName || "").trim();
+    const daysToRender = Array.isArray(pageData.days) ? pageData.days : [];
+    const visibleItems = (Array.isArray(pageData.items) ? pageData.items : []).filter((s) => s.trim());
+    const studioName = (pageData.studioName || "").trim();
 
     body.innerHTML = "";
 
@@ -1016,7 +1378,7 @@ function syncDesktopPreview() {
         const img = document.createElement("img");
         img.src = logoSrc;
         img.alt = "Studio logo";
-        applyLogoSize(img, false);
+        applyLogoSize(img, false, pageData.logoScale);
         logoDiv.appendChild(img);
     } else if (showHeaderText) {
         const p = document.createElement("p");
@@ -1043,7 +1405,7 @@ function syncDesktopPreview() {
     priceDiv.className = "sheet-price";
     const strong = document.createElement("strong");
     strong.className = "pv-price-val";
-    strong.textContent = fmtPrice(state.price);
+    strong.textContent = fmtPrice(pageData.price);
     priceDiv.appendChild(strong);
     if (priceNote) {
         const noteP = document.createElement("p");
@@ -1123,12 +1485,20 @@ function syncDesktopPreview() {
     }
 
     // Deliverables section
-    if (visibleItems.length > 0) {
-        const delivSec = document.createElement("section");
-        delivSec.className = "sheet-section";
-        delivSec.innerHTML = "<h2><span>Deliverables</span></h2>";
-        const ul = document.createElement("ul");
-        ul.className = "pv-items";
+    const delivSec = document.createElement("section");
+    delivSec.className = "sheet-section";
+    delivSec.innerHTML = "<h2><span>Deliverables</span></h2>";
+    const ul = document.createElement("ul");
+    ul.className = "pv-items";
+    if (visibleItems.length === 0) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className = "deliv-empty-dash-row";
+        const dash = document.createElement("span");
+        dash.className = "crew-empty-dash";
+        dash.setAttribute("aria-label", "No deliverables added");
+        emptyLi.appendChild(dash);
+        ul.appendChild(emptyLi);
+    } else {
         visibleItems.forEach((text) => {
             const li = document.createElement("li");
             const itemBody = document.createElement("span");
@@ -1147,9 +1517,9 @@ function syncDesktopPreview() {
             li.appendChild(itemBody);
             ul.appendChild(li);
         });
-        delivSec.appendChild(ul);
-        body.appendChild(delivSec);
     }
+    delivSec.appendChild(ul);
+    body.appendChild(delivSec);
 
     // Footer
     const footer = document.createElement("footer");
@@ -1194,6 +1564,7 @@ function render() {
     renderLogo();
     renderFooter();
     sizeAllTextInputs();
+    renderDesktopPages();
     syncDesktopPreview();
 }
 
@@ -1221,6 +1592,11 @@ $("headerTextInput").addEventListener("input", (e) => {
 
 $("studioName").addEventListener("input", (e) => {
     state.studioName = e.target.value;
+    if (Array.isArray(state.pages)) {
+        state.pages.forEach((p) => {
+            p.studioName = state.studioName;
+        });
+    }
     sizeFooterInput(e.target);
     const name = state.studioName.trim();
     $("pvFooter").textContent = name;
@@ -1495,6 +1871,7 @@ $("logoInput").addEventListener("change", async (e) => {
     if (!file) return;
     try {
         state.logo = await resizeLogoFile(file);
+        syncLogoAcrossPages();
         save();
         renderLogo();
     } catch { }
@@ -1504,18 +1881,21 @@ $("logoInput").addEventListener("change", async (e) => {
 $("removeLogoBtn").addEventListener("click", () => {
     state.logo = "";
     state.logoScale = 100;
+    syncLogoAcrossPages();
     save();
     renderLogo();
 });
 
 $("logoSizeDecBtn").addEventListener("click", () => {
     state.logoScale = Math.max(50, getLogoScale() - 10);
+    syncLogoAcrossPages();
     save();
     renderLogo();
 });
 
 $("logoSizeIncBtn").addEventListener("click", () => {
     state.logoScale = Math.min(220, getLogoScale() + 10);
+    syncLogoAcrossPages();
     save();
     renderLogo();
 });
@@ -1559,6 +1939,16 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") setMobileThemePopoverOpen(false);
 });
+
+const addPageBtn = $("addPageBtn");
+if (addPageBtn) {
+    addPageBtn.addEventListener("click", addNewPage);
+}
+
+const dupPageBtn = $("dupPageBtn");
+if (dupPageBtn) {
+    dupPageBtn.addEventListener("click", duplicateCurrentPage);
+}
 
 tabs.forEach((t) => t.addEventListener("click", () => setView(t.dataset.view)));
 
@@ -1617,146 +2007,144 @@ async function downloadMobilePdf() {
     try {
         if (document.fonts?.ready) await document.fonts.ready;
 
-        // Build off-screen mobile-width poster matching the exact preview look
-        frame = document.createElement("div");
-        frame.style.position = "fixed";
-        frame.style.left = "-99999px";
-        frame.style.top = "0";
-        frame.style.width = "390px";
-        frame.style.padding = "0 20px 88px";
-        frame.style.boxSizing = "border-box";
-        frame.style.overflow = "hidden";
-        frame.style.borderBottom = "0";
-        const activeTheme = THEMES[state.theme] || THEMES.royal;
-        frame.style.background =
-            `radial-gradient(circle at 85% 8%, ${activeTheme.glow}, transparent 46%), ${activeTheme.bg}`;
-        frame.style.color = activeTheme.ink;
-        frame.style.fontFamily = '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif';
-
-        // Bottom-center anchored rotated mandala tinted to match active theme
-        const mandalaData = await makeTintedMandalaDataUrl(MANDALA_URL, activeTheme.gold, 0.52);
-        if (mandalaData) {
-            const mImg = document.createElement("img");
-            mImg.src = mandalaData;
-            mImg.alt = "";
-            mImg.style.position = "absolute";
-            mImg.style.bottom = "-226px";
-            mImg.style.left = "45px";
-            mImg.style.width = "300px";
-            mImg.style.height = "300px";
-            mImg.style.objectFit = "contain";
-            mImg.style.pointerEvents = "none";
-            mImg.style.zIndex = "0";
-            frame.appendChild(mImg);
-        }
-
-        // Clone the clean preview sheet inside the mobile poster frame
-        const sourceSheet = desktopSplit && $("desktopPreviewSheet") ? $("desktopPreviewSheet") : $("sheet");
-        const sheetClone = sourceSheet.cloneNode(true);
-        sheetClone.removeAttribute("id");
-        sheetClone.classList.remove("desktop-preview-sheet");
-        sheetClone.style.removeProperty("--phone-scale");
-        sheetClone.style.position = "relative";
-        sheetClone.style.zIndex = "1";
-        sheetClone.style.width = "100%";
-        sheetClone.style.maxWidth = "none";
-        sheetClone.style.minHeight = "0";
-        sheetClone.style.margin = "0";
-        sheetClone.style.padding = "0";
-        sheetClone.style.border = "0";
-        sheetClone.style.borderRadius = "0";
-        sheetClone.style.boxShadow = "none";
-        sheetClone.style.background = "transparent";
-        sheetClone.style.borderBottom = "0";
-        sheetClone.style.overflow = "visible";
-        const cloneArch = sheetClone.querySelector(".gate-arch");
-        if (cloneArch) {
-            cloneArch.style.width = "calc(100% + 40px)";
-            cloneArch.style.margin = "0 -20px -82px";
-            cloneArch.querySelectorAll(".arch-fill").forEach((el) => {
-                el.setAttribute("fill", activeTheme.accent);
-                el.style.fill = activeTheme.accent;
-            });
-            cloneArch.querySelectorAll(".arch-stroke").forEach((el) => {
-                el.setAttribute("stroke", activeTheme.gold);
-                el.style.stroke = activeTheme.gold;
-            });
-            cloneArch.querySelectorAll(".arch-diamond").forEach((el) => {
-                el.setAttribute("fill", activeTheme.gold);
-                el.style.fill = activeTheme.gold;
-            });
-        }
-        sheetClone.querySelectorAll(".edit-only, .no-print, .mandala-wrap").forEach((el) => el.remove());
-        sheetClone.querySelectorAll(".preview-only").forEach((el) => {
-            if (el.id === "pvTitleLine" && !shouldShowTitle()) return;
-            if (el.id === "pvPriceNote" && !(state.priceNote || "").trim()) return;
-            if (el.id === "pvLogo" && (state.headerMode === "text" || !state.logo)) return;
-            if (el.id === "pvHeaderText" && (state.headerMode !== "text" || !(state.headerText || "").trim())) return;
-            if (el.tagName === "SPAN" || el.tagName === "STRONG") {
-                el.style.display = "inline-block";
-            } else if (el.tagName === "TABLE") {
-                el.style.display = "table";
-            } else if (el.tagName === "IMG") {
-                el.style.display = "block";
-            } else {
-                el.style.display = "block";
-            }
-        });
-        // Ensure title matches mobile preview scale cleanly inside 390px
-        const cloneTitle = sheetClone.querySelector(".sheet-client");
-        if (cloneTitle) {
-            cloneTitle.style.fontSize = "24px";
-            cloneTitle.style.lineHeight = "1.2";
-        }
-        const cloneHeaderText = sheetClone.querySelector(".pv-header-text");
-        if (cloneHeaderText) {
-            fitHeaderText(cloneHeaderText, 224, 28, 14);
-        }
-        const cloneFinalPrice = sheetClone.querySelector("#pvPrice, .pv-price-val");
-        if (cloneFinalPrice) {
-            cloneFinalPrice.style.fontSize = "38px";
-        }
-
-        frame.appendChild(sheetClone);
-        document.body.appendChild(frame);
-
-        const canvas = await window.html2canvas(frame, {
-            scale: 4,
-            useCORS: true,
-            allowTaint: false,
-            backgroundColor: activeTheme.bg,
-            width: 390,
-            windowWidth: 390,
-        });
-
-        // Prefer lossless HD PNG if under 4.5 MB; otherwise use high-quality JPEG (no double compression)
-        const maxDataLen = 4.5 * 1024 * 1024 * 1.33; // ~4.5 MB decoded bytes
-        let format = "PNG";
-        let imgData = canvas.toDataURL("image/png");
-        if (imgData.length > maxDataLen) {
-            format = "JPEG";
-            let quality = 0.95;
-            imgData = canvas.toDataURL("image/jpeg", quality);
-            while (imgData.length > maxDataLen && quality > 0.72) {
-                quality -= 0.05;
-                imgData = canvas.toDataURL("image/jpeg", quality);
-            }
-        }
-
-        const pdfWidth = 390;
-        const pdfHeight = Math.round((canvas.height / canvas.width) * pdfWidth);
-
+        syncCurrentPageData();
+        const pagesToExport = Array.isArray(state.pages) && state.pages.length ? state.pages : [state];
+        const mandalaCache = new Map();
         const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF({
-            orientation: pdfHeight >= pdfWidth ? "portrait" : "landscape",
-            unit: "pt",
-            format: [pdfWidth, pdfHeight],
-            compress: true,
-        });
+        const pdfWidth = 390;
+        const maxDataLen = (4.5 * 1024 * 1024 * 1.33) / pagesToExport.length;
+        let pdf = null;
 
-        pdf.addImage(imgData, format, 0, 0, pdfWidth, pdfHeight, undefined, "FAST");
+        for (let pIdx = 0; pIdx < pagesToExport.length; pIdx++) {
+            const pageData = pagesToExport[pIdx];
+            const pageThemeKey = THEMES[pageData.theme] ? pageData.theme : "royal";
+            const activeTheme = THEMES[pageThemeKey];
+            if (!mandalaCache.has(pageThemeKey)) {
+                mandalaCache.set(pageThemeKey, await makeTintedMandalaDataUrl(MANDALA_URL, activeTheme.gold, 0.52));
+            }
+            const mandalaData = mandalaCache.get(pageThemeKey);
 
-        const safeName = (state.client.trim() || "Client")
+            frame = document.createElement("div");
+            frame.dataset.theme = pageThemeKey;
+            frame.style.position = "fixed";
+            frame.style.left = "-99999px";
+            frame.style.top = "0";
+            frame.style.width = "390px";
+            frame.style.padding = "0 20px 88px";
+            frame.style.boxSizing = "border-box";
+            frame.style.overflow = "hidden";
+            frame.style.borderBottom = "0";
+            frame.style.background =
+                `radial-gradient(circle at 85% 8%, ${activeTheme.glow}, transparent 46%), ${activeTheme.bg}`;
+            frame.style.color = activeTheme.ink;
+            frame.style.fontFamily = '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+
+            if (mandalaData) {
+                const mImg = document.createElement("img");
+                mImg.src = mandalaData;
+                mImg.alt = "";
+                mImg.style.position = "absolute";
+                mImg.style.bottom = "-226px";
+                mImg.style.left = "45px";
+                mImg.style.width = "300px";
+                mImg.style.height = "300px";
+                mImg.style.objectFit = "contain";
+                mImg.style.pointerEvents = "none";
+                mImg.style.zIndex = "0";
+                frame.appendChild(mImg);
+            }
+
+            const sheetClone = document.createElement("article");
+            sheetClone.className = "sheet";
+            sheetClone.style.position = "relative";
+            sheetClone.style.zIndex = "1";
+            sheetClone.style.width = "100%";
+            sheetClone.style.padding = "0";
+            sheetClone.style.border = "0";
+            sheetClone.style.background = "transparent";
+            sheetClone.style.overflow = "visible";
+
+            const realArch = document.querySelector("#sheet .gate-arch");
+            if (realArch) {
+                const cloneArch = realArch.cloneNode(true);
+                cloneArch.style.width = "calc(100% + 40px)";
+                cloneArch.style.margin = "0 -20px -82px";
+                cloneArch.querySelectorAll(".arch-fill").forEach((el) => {
+                    el.setAttribute("fill", activeTheme.accent);
+                    el.style.fill = activeTheme.accent;
+                });
+                cloneArch.querySelectorAll(".arch-stroke").forEach((el) => {
+                    el.setAttribute("stroke", activeTheme.gold);
+                    el.style.stroke = activeTheme.gold;
+                });
+                cloneArch.querySelectorAll(".arch-diamond").forEach((el) => {
+                    el.setAttribute("fill", activeTheme.gold);
+                    el.style.fill = activeTheme.gold;
+                });
+                sheetClone.appendChild(cloneArch);
+            }
+
+            const pageBody = document.createElement("div");
+            buildPreviewBodyInto(pageBody, pageData, pIdx);
+            const cloneTitle = pageBody.querySelector(".sheet-client");
+            if (cloneTitle) {
+                cloneTitle.style.fontSize = "24px";
+                cloneTitle.style.lineHeight = "1.2";
+            }
+            const cloneHeaderText = pageBody.querySelector(".pv-header-text");
+            if (cloneHeaderText) {
+                fitHeaderText(cloneHeaderText, 224, 28, 14);
+            }
+            const cloneFinalPrice = pageBody.querySelector(".pv-price-val");
+            if (cloneFinalPrice) {
+                cloneFinalPrice.style.fontSize = "38px";
+            }
+            sheetClone.appendChild(pageBody);
+
+            frame.appendChild(sheetClone);
+            document.body.appendChild(frame);
+
+            const canvas = await window.html2canvas(frame, {
+                scale: 4,
+                useCORS: true,
+                allowTaint: false,
+                backgroundColor: activeTheme.bg,
+                width: 390,
+                windowWidth: 390,
+            });
+
+            let format = "PNG";
+            let imgData = canvas.toDataURL("image/png");
+            if (imgData.length > maxDataLen) {
+                format = "JPEG";
+                let quality = 0.95;
+                imgData = canvas.toDataURL("image/jpeg", quality);
+                while (imgData.length > maxDataLen && quality > 0.72) {
+                    quality -= 0.05;
+                    imgData = canvas.toDataURL("image/jpeg", quality);
+                }
+            }
+
+            const pdfHeight = Math.round((canvas.height / canvas.width) * pdfWidth);
+            const orientation = pdfHeight >= pdfWidth ? "portrait" : "landscape";
+            if (!pdf) {
+                pdf = new jsPDF({
+                    orientation,
+                    unit: "pt",
+                    format: [pdfWidth, pdfHeight],
+                    compress: true,
+                });
+            } else {
+                pdf.addPage([pdfWidth, pdfHeight], orientation);
+            }
+            pdf.addImage(imgData, format, 0, 0, pdfWidth, pdfHeight, undefined, "FAST");
+
+            frame.remove();
+            frame = null;
+        }
+
+        const firstClient = (pagesToExport[0]?.client || state.client || "").trim();
+        const safeName = (firstClient || "Client")
             .replace(/[^a-z0-9]+/gi, "-")
             .replace(/^-|-$/g, "");
         pdf.save(`Quotation-${safeName || "Client"}.pdf`);
@@ -1777,8 +2165,22 @@ async function downloadMobilePdf() {
 $("printBtn").addEventListener("click", downloadMobilePdf);
 
 $("resetBtn").addEventListener("click", () => {
-    if (!confirm("Reset all fields?")) return;
-    Object.assign(state, structuredClone(DEFAULT));
+    if (!Array.isArray(state.pages) || !state.pages.length) {
+        state.pages = [createBlankPage()];
+        state.activePage = 0;
+    }
+    const idx = Math.max(0, Math.min(state.pages.length - 1, Number(state.activePage) || 0));
+    const msg = state.pages.length > 1 ? `Reset all fields on page ${idx + 1}?` : "Reset all fields?";
+    if (!confirm(msg)) return;
+    const blank = createBlankPage();
+    if (state.pages.length > 1) {
+        blank.studioName = state.studioName || "";
+        blank.logo = state.logo || "";
+        blank.logoScale = getLogoScale(state.logoScale);
+    }
+    state.pages[idx] = blank;
+    state.activePage = idx;
+    copyPageToState(blank);
     save();
     render();
 });
@@ -1808,8 +2210,8 @@ function syncPhoneScale() {
     if (screenW > 0 && screenH > 0) {
         const scale = screenW / 390;
         pvSheet.style.setProperty("--phone-scale", String(scale));
-        // Set exact unzoomed min-height in px so empty/short quotes always fill to the bottom edge
-        pvSheet.style.minHeight = `${Math.ceil(screenH / scale)}px`;
+        // Set exact unzoomed min-height in px so empty/short quotes always fill each page cleanly
+        pvSheet.style.setProperty("--phone-page-min-h", `${Math.ceil(screenH / scale)}px`);
     }
 }
 
@@ -1854,6 +2256,21 @@ function updateBottomBlur() {
 }
 
 window.addEventListener("scroll", updateBottomBlur, { passive: true });
+const phoneScreenScrollEl = document.querySelector(".phone-screen");
+if (phoneScreenScrollEl) {
+    let pvPageRaf = null;
+    phoneScreenScrollEl.addEventListener(
+        "scroll",
+        () => {
+            if (pvPageRaf) return;
+            pvPageRaf = requestAnimationFrame(() => {
+                pvPageRaf = null;
+                updatePreviewPageIndicator();
+            });
+        },
+        { passive: true }
+    );
+}
 window.addEventListener("resize", () => {
     syncPhoneScale();
     updateTabIndicator(true);
@@ -1892,6 +2309,7 @@ if (state.logo) {
         .then((trimmed) => {
             if (trimmed && trimmed !== state.logo) {
                 state.logo = trimmed;
+                syncLogoAcrossPages();
                 save();
                 renderLogo();
             }

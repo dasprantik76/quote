@@ -1,4 +1,5 @@
-:root {
+:root,
+[data-theme="royal"] {
     --bg: #fbf8f1;
     --card: #fffdf8;
     --soft: #efe7d6;
@@ -25,7 +26,8 @@
     --mandala-filter: brightness(0) saturate(100%) invert(58%) sepia(28%) saturate(620%) hue-rotate(8deg) brightness(92%) contrast(88%);
 }
 
-:root[data-theme="sage"] {
+:root[data-theme="sage"],
+[data-theme="sage"] {
     --bg: #f4f7f3;
     --card: #fbfdfb;
     --soft: #e3ece2;
@@ -52,7 +54,8 @@
     --mandala-filter: brightness(0) saturate(100%) invert(57%) sepia(14%) saturate(560%) hue-rotate(76deg) brightness(90%) contrast(88%);
 }
 
-:root[data-theme="sapphire"] {
+:root[data-theme="sapphire"],
+[data-theme="sapphire"] {
     --bg: #f2f5fa;
     --card: #fafcff;
     --soft: #e2e9f3;
@@ -79,7 +82,8 @@
     --mandala-filter: brightness(0) saturate(100%) invert(56%) sepia(22%) saturate(620%) hue-rotate(176deg) brightness(90%) contrast(88%);
 }
 
-:root[data-theme="terracotta"] {
+:root[data-theme="terracotta"],
+[data-theme="terracotta"] {
     --bg: #fbf4f1;
     --card: #fffaf8;
     --soft: #f2e4dd;
@@ -446,7 +450,9 @@ label:focus:not(:focus-visible) {
 }
 
 .pane-label,
-.desktop-preview-pane {
+.desktop-pages-panel,
+.desktop-preview-pane,
+.preview-page-badge {
     display: none;
 }
 
@@ -539,7 +545,7 @@ label:focus:not(:focus-visible) {
 .sheet-client {
     display: block;
     width: 100%;
-    margin: 0 0 14px;
+    margin: 0 0 28px;
     text-align: center;
     font-family: "Brugenfield", Georgia, serif;
     font-style: normal;
@@ -558,16 +564,16 @@ label:focus:not(:focus-visible) {
 
 .sheet-client-edit {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: center;
-    gap: 0.16em 0.24em;
+    gap: 0.08em 0.18em;
     flex-wrap: wrap;
-    margin: 18px 0 14px;
+    margin: 14px 0 24px;
     font-family: "Brugenfield", Georgia, serif;
     font-style: normal;
     font-weight: 400;
     font-size: clamp(1.38rem, 5.4vw, 1.85rem);
-    line-height: 1.2;
+    line-height: 1.42;
     letter-spacing: 0.01em;
     color: var(--title-label);
 }
@@ -575,10 +581,13 @@ label:focus:not(:focus-visible) {
 .sheet-client-input {
     font: inherit;
     font-style: inherit;
+    letter-spacing: inherit;
+    font-kerning: normal;
+    font-variant-ligatures: normal;
     color: var(--royal);
     background: transparent;
     border: 0;
-    padding: 0 0 1px;
+    padding: 0 0.12em 1px;
     min-width: 16px;
     max-width: 100%;
     text-align: center;
@@ -607,8 +616,8 @@ label:focus:not(:focus-visible) {
     gap: 2px;
     background: transparent;
     border: 0;
-    padding: 4px 8px 0;
-    margin: 0 0 34px;
+    padding: 0 8px;
+    margin: 0 0 28px;
 }
 
 .price-note {
@@ -661,10 +670,11 @@ label:focus:not(:focus-visible) {
 .pv-price-final-input {
     font-size: clamp(2.15rem, 9vw, 2.75rem);
     font-weight: 700;
-    line-height: 1.08;
+    line-height: 1.32;
     letter-spacing: -0.025em;
     color: var(--green);
     font-variant-numeric: tabular-nums;
+    margin: -0.1em 0;
 }
 
 .pv-price-final-input {
@@ -676,6 +686,7 @@ label:focus:not(:focus-visible) {
     min-width: 18px;
     width: auto;
     max-width: 280px;
+    overflow: hidden;
 }
 
 .pv-price-final-input::placeholder {
@@ -1219,6 +1230,15 @@ label:focus:not(:focus-visible) {
     background: var(--gold);
 }
 
+.pv-items li.deliv-empty-dash-row {
+    justify-content: center;
+    padding: 6px 0 0;
+}
+
+.pv-items li.deliv-empty-dash-row::before {
+    content: none;
+}
+
 /* Edit-mode smooth expand/collapse deliverable row */
 .pv-items li.deliv-item {
     display: grid;
@@ -1529,18 +1549,31 @@ label:focus:not(:focus-visible) {
     justify-content: center;
     width: 176px;
     height: 84px;
-    margin: 0 auto 24px;
+    margin: 0 auto;
 }
 
 .logo-editor .mini-del {
     position: absolute;
-    left: 50%;
-    top: calc(100% + 2px);
-    transform: translateX(-50%);
+    left: auto;
+    top: -8px;
+    right: -8px;
+    transform: none;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1.5px solid #ffffff;
+    background: #c92a2a;
+    color: #ffffff;
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+    z-index: 2;
 }
 
 .logo-editor .mini-del:active {
-    transform: translateX(-50%) scale(0.92);
+    transform: scale(0.9);
 }
 
 .logo-size-btn {
@@ -1588,6 +1621,16 @@ label:focus:not(:focus-visible) {
     padding: 10px 18px;
     border: 1.5px dashed rgba(43, 33, 26, 0.42);
     background: rgba(255, 255, 255, 0.45);
+}
+
+.logo-trigger:has(#logoThumb:not([hidden])) {
+    width: 176px;
+    height: 84px;
+    padding: 6px 10px;
+    border: 1px solid rgba(43, 33, 26, 0.22);
+    background: transparent;
+    box-shadow: none;
+    overflow: hidden;
 }
 
 .logo-placeholder {
@@ -1765,9 +1808,182 @@ label:focus:not(:focus-visible) {
         flex: 1;
         min-height: 0;
         display: grid;
-        grid-template-columns: minmax(350px, 35%) 1fr;
+        grid-template-columns: minmax(350px, 35%) 74px 1fr;
         grid-template-rows: minmax(0, 1fr);
         overflow: hidden;
+    }
+
+    /* Vertical Pages Panel (right of Editor, desktop only) */
+    .desktop-pages-panel {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 14px;
+        height: 100%;
+        min-height: 0;
+        padding: 20px 10px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        background: color-mix(in srgb, var(--accent) 26%, #ffffff);
+        border-left: 1px solid var(--line-soft);
+        scrollbar-width: none;
+    }
+
+    .desktop-pages-panel::-webkit-scrollbar {
+        display: none;
+    }
+
+    .pages-panel-label {
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+        text-align: center;
+        white-space: nowrap;
+        flex-shrink: 0;
+        margin-top: auto;
+        margin-bottom: -2px;
+    }
+
+    .pages-list {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+    }
+
+    .page-item-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .page-num-btn {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border-radius: 12px;
+        border: 1px solid rgba(35, 34, 31, 0.08);
+        background: #ffffff;
+        color: var(--ink-soft);
+        font-size: 1.05rem;
+        font-weight: 500;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 3px 10px rgba(20, 20, 19, 0.07);
+        cursor: pointer;
+        transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+    }
+
+    .page-num-btn:hover {
+        border-color: var(--gold-border);
+        color: var(--royal);
+    }
+
+    .page-num-btn:active {
+        transform: scale(0.94);
+    }
+
+    .page-num-btn.is-active {
+        border: 1.5px solid var(--royal);
+        color: var(--royal);
+        font-weight: 700;
+        box-shadow: 0 0 0 2px var(--royal-soft), 0 4px 12px rgba(20, 20, 19, 0.1);
+    }
+
+    .page-del-btn {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        border-radius: 999px;
+        border: 1.5px solid #ffffff;
+        background: #c92a2a;
+        color: #ffffff;
+        font-size: 0.78rem;
+        font-weight: 600;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        pointer-events: none;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+        transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+
+    .page-item-wrap:hover .page-del-btn,
+    .page-item-wrap:focus-within .page-del-btn {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .page-del-btn:active {
+        transform: scale(0.9);
+    }
+
+    .pages-add-btn {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: var(--royal);
+        color: #fffdf8;
+        font-size: 1.6rem;
+        font-weight: 400;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 5px 14px rgba(20, 20, 19, 0.18), 0 1px 3px rgba(20, 20, 19, 0.1);
+        cursor: pointer;
+        transition: background 0.16s ease, transform 0.12s ease;
+    }
+
+    .pages-add-btn:hover {
+        background: var(--royal-hover);
+    }
+
+    .pages-add-btn:active {
+        transform: scale(0.92);
+    }
+
+    .pages-dup-btn {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        margin-bottom: auto;
+        border: 1px solid rgba(35, 34, 31, 0.1);
+        border-radius: 999px;
+        background: #ffffff;
+        color: var(--ink-soft);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 3px 10px rgba(20, 20, 19, 0.08);
+        cursor: pointer;
+        transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+    }
+
+    .pages-dup-btn:hover {
+        border-color: var(--gold-border);
+        color: var(--royal);
+    }
+
+    .pages-dup-btn:active {
+        transform: scale(0.92);
     }
 
     .split-edit-pane,
@@ -1791,6 +2007,8 @@ label:focus:not(:focus-visible) {
     }
 
     .desktop-preview-pane {
+        --phone-h: clamp(500px, calc(100vh - 150px), 700px);
+        --phone-w: calc(var(--phone-h) * 9 / 18.2);
         position: relative;
         justify-content: center;
         padding: 18px 28px 24px;
@@ -1798,12 +2016,12 @@ label:focus:not(:focus-visible) {
         border-left: 1px solid var(--line-soft);
     }
 
-    /* Color Theme Swatches (white space left of the phone mockup) */
+    /* Color Theme Swatches (centered in white space left of the phone mockup) */
     .theme-picker {
         position: absolute;
-        left: 28px;
+        left: max(48px, calc((100% - var(--phone-w)) / 4));
         top: 50%;
-        transform: translateY(-50%);
+        transform: translate(-50%, -50%);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -1869,15 +2087,73 @@ label:focus:not(:focus-visible) {
         color: var(--royal);
     }
 
+    /* Currently Previewing Page Indicator (white space right of phone mockup) */
+    .preview-page-badge {
+        position: absolute;
+        left: calc(100% + 36px);
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        z-index: 6;
+        pointer-events: none;
+    }
+
+    .preview-page-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #9e9689;
+        white-space: nowrap;
+    }
+
+    .preview-page-box {
+        min-width: 52px;
+        height: 52px;
+        padding: 0 12px;
+        border-radius: 14px;
+        border: 1px solid rgba(35, 34, 31, 0.1);
+        background: #ffffff;
+        color: var(--muted);
+        font-size: 1.35rem;
+        font-weight: 600;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 3px 10px rgba(20, 20, 19, 0.06);
+    }
+
+    .preview-page-total {
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        color: #9e9689;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
     @media (max-width: 1120px) {
         .theme-picker {
-            left: 14px;
             gap: 12px;
+        }
+        .preview-page-badge {
+            left: calc(100% + 22px);
         }
         .swatch-dot {
             width: 40px;
             height: 40px;
             border-radius: 11px;
+        }
+        .preview-page-box {
+            min-width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            font-size: 1.15rem;
         }
     }
 
@@ -1968,10 +2244,9 @@ label:focus:not(:focus-visible) {
 
     /* Right Live Preview Phone Mockup (balanced iPhone proportions) */
     .phone-mockup {
-        --phone-h: clamp(500px, calc(100vh - 150px), 700px);
         position: relative;
         flex: 0 0 auto;
-        width: calc(var(--phone-h) * 9 / 18.2);
+        width: var(--phone-w);
         height: var(--phone-h);
         border-radius: 44px;
         background: linear-gradient(145deg, #2d2a27 0%, #171615 55%, #242220 100%);
@@ -2069,14 +2344,32 @@ label:focus:not(:focus-visible) {
         height: auto;
         zoom: var(--phone-scale, 1);
         margin: 0;
-        padding: 0 20px 88px;
+        padding: 0;
         background: transparent;
         border: 0;
         border-radius: 0;
         box-shadow: none;
-        overflow: hidden;
+        overflow: visible;
         display: flex;
         flex-direction: column;
+    }
+
+    .desktop-preview-page {
+        position: relative;
+        width: 100%;
+        min-height: var(--phone-page-min-h, 0);
+        padding: 0 20px 88px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 85% 8%, var(--glow), transparent 46%),
+            var(--bg);
+    }
+
+    .desktop-preview-page + .desktop-preview-page {
+        border-top: 8px solid #ffffff;
+        box-shadow: none;
     }
 
     .desktop-preview-body {
@@ -2093,7 +2386,7 @@ label:focus:not(:focus-visible) {
         background: transparent;
     }
 
-    .desktop-preview-sheet .gate-arch::before {
+    .desktop-preview-page:first-child .gate-arch::before {
         content: "";
         display: block;
         height: 44px;
@@ -2104,6 +2397,10 @@ label:focus:not(:focus-visible) {
     .desktop-preview-sheet .sheet-client {
         font-size: 24px;
         line-height: 1.2;
+    }
+
+    .layout #sheet .sheet-client-edit {
+        font-size: 24px;
     }
 
     .desktop-preview-sheet .pv-price-val {
