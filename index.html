@@ -11,7 +11,7 @@
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500;1,9..144,600&display=swap"
         rel="stylesheet" />
     <link href="https://fonts.cdnfonts.com/css/brugenfield" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=20261230bk" />
+    <link rel="stylesheet" href="style.css?v=20261230bt" />
 </head>
 
 <body>
@@ -40,6 +40,17 @@
                 <button type="button" class="tab" data-view="edit">Edit</button>
                 <button type="button" class="tab is-active" data-view="preview">Preview</button>
             </div>
+
+            <div class="actions no-print">
+                <button type="button" class="btn-primary" id="printBtn" aria-label="Download PDF">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="12" y1="4" x2="12" y2="19" />
+                        <polyline points="6 13 12 19 18 13" />
+                    </svg>
+                    <span><span class="dl-text-long">Download </span>PDF</span>
+                </button>
+            </div>
         </header>
 
         <div class="mobile-theme-popover no-print" id="mobileThemePopover" role="menu" aria-label="Color themes">
@@ -62,6 +73,11 @@
                 aria-pressed="false" role="menuitem">
                 <span class="swatch-dot" style="background: linear-gradient(135deg, #f0dcd3 50%, #8c3b30 50%)"></span>
                 <span class="swatch-name">Blush</span>
+            </button>
+            <button type="button" class="theme-swatch" data-theme-choice="dark" aria-label="Dark theme"
+                aria-pressed="false" role="menuitem">
+                <span class="swatch-dot" style="background: linear-gradient(135deg, #2b2b2b 50%, #e5e5e5 50%)"></span>
+                <span class="swatch-name">Dark</span>
             </button>
         </div>
 
@@ -254,7 +270,8 @@
             <aside class="desktop-pages-panel no-print" id="desktopPagesPanel" aria-label="Quotation pages">
                 <span class="pages-panel-label">Pages</span>
                 <div class="pages-list" id="desktopPagesList"></div>
-                <button type="button" class="pages-add-btn" id="addPageBtn" aria-label="Add new page" title="Add new page">
+                <button type="button" class="pages-add-btn" id="addPageBtn" aria-label="Add new page"
+                    title="Add new page">
                     +
                 </button>
                 <button type="button" class="pages-dup-btn" id="dupPageBtn" aria-label="Duplicate current page"
@@ -294,6 +311,12 @@
                             style="background: linear-gradient(135deg, #f0dcd3 50%, #8c3b30 50%)"></span>
                         <span class="swatch-name">Blush</span>
                     </button>
+                    <button type="button" class="theme-swatch" data-theme-choice="dark" aria-label="Dark theme"
+                        aria-pressed="false">
+                        <span class="swatch-dot"
+                            style="background: linear-gradient(135deg, #2b2b2b 50%, #e5e5e5 50%)"></span>
+                        <span class="swatch-name">Dark</span>
+                    </button>
                 </div>
                 <div class="pane-label">Live Preview</div>
                 <div class="phone-mockup">
@@ -315,23 +338,12 @@
                 <div class="blur-layer"></div>
                 <div class="blur-tint"></div>
             </div>
-
-            <div class="actions no-print">
-                <button type="button" class="btn-primary" id="printBtn">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="12" y1="4" x2="12" y2="19" />
-                        <polyline points="6 13 12 19 18 13" />
-                    </svg>
-                    Download PDF
-                </button>
-            </div>
         </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-    <script src="script.js?v=20261230bh"></script>
+    <script src="script.js?v=20261230bt"></script>
 </body>
 
 </html>

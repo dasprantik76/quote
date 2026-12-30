@@ -5,6 +5,7 @@ const THEMES = {
     sage: { bg: "#f4f7f3", glow: "rgba(116, 148, 119, 0.16)", gold: "#749477", accent: "#d8e5d7", primary: "#234c3a", ink: "#1e2a23" },
     sapphire: { bg: "#f2f5fa", glow: "rgba(111, 140, 181, 0.15)", gold: "#6f8cb5", accent: "#d7e2f0", primary: "#1b355e", ink: "#1b2433" },
     terracotta: { bg: "#fbf4f1", glow: "rgba(194, 138, 116, 0.16)", gold: "#c28a74", accent: "#f0dcd3", primary: "#8c3b30", ink: "#33201c" },
+    dark: { bg: "#121212", glow: "rgba(255, 255, 255, 0.05)", gold: "#8a8a8a", accent: "#222222", primary: "#e5e5e5", ink: "#f2f2f2" },
 };
 
 function createBlankPage() {
@@ -149,17 +150,26 @@ function switchToPage(idx) {
     render();
     const editPane = document.querySelector(".split-edit-pane");
     const phoneScreen = document.querySelector(".phone-screen");
-    if (editPane) editPane.scrollTo({ top: 0, behavior: "smooth" });
-    if (phoneScreen) {
-        const targetPageEl = document.querySelector(`.desktop-preview-page[data-page-idx="${idx}"]`);
-        if (targetPageEl && idx > 0) {
-            const screenRect = phoneScreen.getBoundingClientRect();
-            const targetRect = targetPageEl.getBoundingClientRect();
-            const nextTop = phoneScreen.scrollTop + (targetRect.top - screenRect.top);
-            phoneScreen.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
-        } else {
-            phoneScreen.scrollTo({ top: 0, behavior: "smooth" });
+    if (isDesktopSplit()) {
+        if (editPane) editPane.scrollTo({ top: 0, behavior: "smooth" });
+        if (phoneScreen) {
+            const targetPageEl = document.querySelector(`.desktop-preview-page[data-page-idx="${idx}"]`);
+            if (targetPageEl && idx > 0) {
+                const screenRect = phoneScreen.getBoundingClientRect();
+                const targetRect = targetPageEl.getBoundingClientRect();
+                const nextTop = phoneScreen.scrollTop + (targetRect.top - screenRect.top);
+                phoneScreen.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
+            } else {
+                phoneScreen.scrollTo({ top: 0, behavior: "smooth" });
+            }
         }
+    } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        syncActionsHeight();
+    }
+    const activePageBtn = document.querySelector(`#desktopPagesList .page-num-btn.is-active`);
+    if (activePageBtn) {
+        activePageBtn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
     }
 }
 
@@ -167,42 +177,46 @@ const PAGE_ANIM_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const PAGE_ANIM_DUR = 280;
 
 function capturePagesSnapshot() {
-    if (!isDesktopSplit()) return null;
     const panel = $("desktopPagesPanel");
     const list = $("desktopPagesList");
     if (!panel || !list) return null;
-    const label = panel.querySelector(".pages-panel-label");
-    const addBtn = $("addPageBtn");
-    const dupBtn = $("dupPageBtn");
-    const getTop = (el) => (el ? el.getBoundingClientRect().top : null);
+    const isHoriz = !isDesktopSplit();
+    const getPos = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return isHoriz ? r.left : r.top;
+    };
     return {
-        labelTop: getTop(label),
-        addTop: getTop(addBtn),
-        dupTop: getTop(dupBtn),
-        itemTops: Array.from(list.children).map((el) => el.getBoundingClientRect().top),
+        isHoriz,
+        labelPos: isHoriz ? null : getPos(panel.querySelector(".pages-panel-label")),
+        addPos: isHoriz ? null : getPos($("addPageBtn")),
+        dupPos: isHoriz ? null : getPos($("dupPageBtn")),
+        itemPos: Array.from(list.children).map((el) => getPos(el)),
     };
 }
 
-function animateShiftY(el, firstTop) {
-    if (!el || firstTop == null || typeof el.animate !== "function") return;
-    const lastTop = el.getBoundingClientRect().top;
-    const dy = firstTop - lastTop;
-    if (Math.abs(dy) < 0.5) return;
+function animateShiftAxis(el, firstPos, isHoriz) {
+    if (!el || firstPos == null || typeof el.animate !== "function") return;
+    const r = el.getBoundingClientRect();
+    const lastPos = isHoriz ? r.left : r.top;
+    const delta = firstPos - lastPos;
+    if (Math.abs(delta) < 0.5) return;
+    const fromTransform = isHoriz ? `translateX(${delta}px)` : `translateY(${delta}px)`;
     el.animate(
-        [{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }],
+        [{ transform: fromTransform }, { transform: isHoriz ? "translateX(0)" : "translateY(0)" }],
         { duration: PAGE_ANIM_DUR, easing: PAGE_ANIM_EASE }
     );
 }
 
 function playPagesFlip(snapshot, mode, idx) {
-    if (!snapshot || !isDesktopSplit()) return;
+    if (!snapshot) return;
     const panel = $("desktopPagesPanel");
     const list = $("desktopPagesList");
     if (!panel || !list) return;
 
-    animateShiftY(panel.querySelector(".pages-panel-label"), snapshot.labelTop);
-    animateShiftY($("addPageBtn"), snapshot.addTop);
-    animateShiftY($("dupPageBtn"), snapshot.dupTop);
+    animateShiftAxis(panel.querySelector(".pages-panel-label"), snapshot.labelPos, snapshot.isHoriz);
+    animateShiftAxis($("addPageBtn"), snapshot.addPos, snapshot.isHoriz);
+    animateShiftAxis($("dupPageBtn"), snapshot.dupPos, snapshot.isHoriz);
 
     const newItems = Array.from(list.children);
     newItems.forEach((el, newIdx) => {
@@ -220,16 +234,16 @@ function playPagesFlip(snapshot, mode, idx) {
                 return;
             }
             const oldIdx = newIdx < idx ? newIdx : newIdx - 1;
-            animateShiftY(el, snapshot.itemTops[oldIdx]);
+            animateShiftAxis(el, snapshot.itemPos[oldIdx], snapshot.isHoriz);
         } else if (mode === "delete") {
             const oldIdx = newIdx < idx ? newIdx : newIdx + 1;
-            animateShiftY(el, snapshot.itemTops[oldIdx]);
+            animateShiftAxis(el, snapshot.itemPos[oldIdx], snapshot.isHoriz);
         }
     });
 }
 
 function spawnDeletedPageGhost(el) {
-    if (!el || !isDesktopSplit() || typeof el.animate !== "function") return;
+    if (!el || typeof el.animate !== "function") return;
     const rect = el.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const ghost = el.cloneNode(true);
@@ -1544,7 +1558,13 @@ function applyTheme() {
     const key = THEMES[state.theme] ? state.theme : "royal";
     state.theme = key;
     const t = THEMES[key];
-    document.documentElement.dataset.theme = key;
+    // Keep the app shell and Editor permanently in the neutral Royal light theme;
+    // only the quotation Preview (and exported PDF) reflect each page's theme.
+    document.documentElement.dataset.theme = "royal";
+    const sheetEl = $("sheet");
+    if (sheetEl) {
+        sheetEl.dataset.theme = isDesktopSplit() || isEdit() ? "royal" : key;
+    }
     document.querySelectorAll(".theme-swatch").forEach((btn) => {
         const active = btn.dataset.themeChoice === key;
         btn.classList.toggle("is-active", active);
@@ -2235,15 +2255,20 @@ if (typeof desktopMQ.addEventListener === "function") {
 
 function syncActionsHeight() {
     const app = document.querySelector(".app");
-    const actions = document.querySelector(".actions");
-    if (!app || !actions) return;
-    if (isDesktopSplit() || isEdit()) {
+    const pagesPanel = $("desktopPagesPanel");
+    if (!app) return;
+    if (isDesktopSplit()) {
         app.style.removeProperty("--actions-height");
+        app.style.removeProperty("--pages-bar-height");
         return;
     }
-    const h = actions.getBoundingClientRect().height;
-    if (h > 0) {
-        app.style.setProperty("--actions-height", `${Math.round(h)}px`);
+    const pagesH = pagesPanel ? pagesPanel.getBoundingClientRect().height : 0;
+    if (pagesH > 0) {
+        app.style.setProperty("--pages-bar-height", `${Math.round(pagesH)}px`);
+        app.style.setProperty("--actions-height", `${Math.round(pagesH)}px`);
+    } else {
+        app.style.removeProperty("--actions-height");
+        app.style.removeProperty("--pages-bar-height");
     }
 }
 
