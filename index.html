@@ -8,9 +8,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600;1,700&family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500;1,9..144,600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500;1,9..144,600&display=swap"
         rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=20261230q" />
+    <link href="https://fonts.cdnfonts.com/css/brugenfield" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css?v=20261230ag" />
 </head>
 
 <body>
@@ -113,12 +114,16 @@
                         <p id="pvHeaderText" class="pv-header-text preview-only" hidden></p>
 
                         <div class="logo-editor edit-only no-print" id="logoEditorWrap">
+                            <button type="button" class="mini-btn logo-size-btn logo-size-dec" id="logoSizeDecBtn"
+                                aria-label="Decrease logo size" hidden>&minus;</button>
                             <label class="logo-trigger" for="logoInput">
                                 <input type="file" id="logoInput" accept="image/*" hidden />
                                 <img id="logoThumb" alt="Uploaded logo" hidden />
                                 <span class="logo-placeholder" id="logoPlaceholder"><span class="upload-plus"
                                         aria-hidden="true">+</span><span>Upload Logo</span></span>
                             </label>
+                            <button type="button" class="mini-btn logo-size-btn logo-size-inc" id="logoSizeIncBtn"
+                                aria-label="Increase logo size" hidden>+</button>
                             <button type="button" class="mini-del" id="removeLogoBtn" aria-label="Remove logo"
                                 hidden>&times;</button>
                         </div>
@@ -247,7 +252,7 @@
 
             <section class="desktop-preview-pane no-print" id="desktopPreviewPane" aria-label="Live quotation preview">
                 <div class="theme-picker" id="themePicker" role="radiogroup" aria-label="Color theme">
-                    <span class="theme-picker-title">Theme</span>
+                    <span class="theme-picker-title">Select Theme</span>
                     <button type="button" class="theme-swatch is-active" data-theme-choice="royal"
                         aria-label="Royal theme" aria-pressed="true">
                         <span class="swatch-dot"
@@ -303,7 +308,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-    <script src="script.js?v=20261230o"></script>
+    <script src="script.js?v=20261230ae"></script>
 </body>
 
 </html>

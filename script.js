@@ -18,6 +18,7 @@ const DEFAULT = {
     price: "",
     priceNote: "",
     logo: "",
+    logoScale: 100,
     days: [{ date: "", photo: 0, cine: 0, drone: 0 }],
     items: [""],
 };
@@ -132,7 +133,7 @@ function sizeClientInput(input) {
     sizeToText(input, 4, 16);
 }
 
-function fitHeaderText(el, maxWidth = 224, baseSize = 26, minSize = 14) {
+function fitHeaderText(el, maxWidth = 224, baseSize = 28, minSize = 14) {
     if (!el) return;
     const text = (el.textContent || "").trim();
     if (!text) return;
@@ -162,7 +163,7 @@ function fitMobileHeaderText() {
     const sheetEl = $("sheet");
     const sheetW = sheetEl ? sheetEl.clientWidth : 358;
     const maxW = Math.min(224, Math.max(180, Math.round(sheetW * 0.62)));
-    fitHeaderText(pv, maxW, 26, 14);
+    fitHeaderText(pv, maxW, 28, 14);
 }
 function sizeHeaderTextInput(input) {
     if (!input) return;
@@ -790,6 +791,21 @@ function renderDeliverables(animateLast = false) {
     renderDeliverableSuggestions();
 }
 
+function getLogoScale() {
+    const raw = Number(state.logoScale);
+    if (!Number.isFinite(raw)) return 100;
+    return Math.min(220, Math.max(50, Math.round(raw)));
+}
+
+function applyLogoSize(img, isThumb = false) {
+    if (!img) return;
+    const scale = getLogoScale() / 100;
+    const maxH = Math.min(isThumb ? 84 : 120, Math.round(38 * scale));
+    const maxW = Math.min(isThumb ? 152 : 220, Math.round(140 * scale));
+    img.style.maxHeight = `${maxH}px`;
+    img.style.maxWidth = `${maxW}px`;
+}
+
 function renderLogo() {
     const editing = isEdit();
     const isTextMode = state.headerMode === "text";
@@ -797,6 +813,8 @@ function renderLogo() {
     const hasLogo = Boolean(src);
     const headerText = (state.headerText || "").trim();
     const hasText = Boolean(headerText);
+    const scale = getLogoScale();
+    state.logoScale = scale;
 
     document.querySelectorAll('input[name="headerMode"]').forEach((radio) => {
         radio.checked = radio.value === (isTextMode ? "text" : "logo");
@@ -819,10 +837,16 @@ function renderLogo() {
     $("logoThumb").hidden = !hasLogo;
     $("logoPlaceholder").hidden = hasLogo;
     $("removeLogoBtn").hidden = !hasLogo;
+    $("logoSizeDecBtn").hidden = !hasLogo;
+    $("logoSizeIncBtn").hidden = !hasLogo;
+    $("logoSizeDecBtn").disabled = scale <= 50;
+    $("logoSizeIncBtn").disabled = scale >= 220;
 
     if (hasLogo) {
         $("pvLogo").src = src;
         $("logoThumb").src = src;
+        applyLogoSize($("pvLogo"), false);
+        applyLogoSize($("logoThumb"), true);
     } else {
         $("pvLogo").removeAttribute("src");
         $("logoThumb").removeAttribute("src");
@@ -992,12 +1016,13 @@ function syncDesktopPreview() {
         const img = document.createElement("img");
         img.src = logoSrc;
         img.alt = "Studio logo";
+        applyLogoSize(img, false);
         logoDiv.appendChild(img);
     } else if (showHeaderText) {
         const p = document.createElement("p");
         p.className = "pv-header-text";
         p.textContent = headerText;
-        fitHeaderText(p, 224, 26, 14);
+        fitHeaderText(p, 224, 28, 14);
         logoDiv.appendChild(p);
     }
     body.appendChild(logoDiv);
@@ -1478,6 +1503,19 @@ $("logoInput").addEventListener("change", async (e) => {
 
 $("removeLogoBtn").addEventListener("click", () => {
     state.logo = "";
+    state.logoScale = 100;
+    save();
+    renderLogo();
+});
+
+$("logoSizeDecBtn").addEventListener("click", () => {
+    state.logoScale = Math.max(50, getLogoScale() - 10);
+    save();
+    renderLogo();
+});
+
+$("logoSizeIncBtn").addEventListener("click", () => {
+    state.logoScale = Math.min(220, getLogoScale() + 10);
     save();
     renderLogo();
 });
@@ -1634,7 +1672,7 @@ async function downloadMobilePdf() {
         const cloneArch = sheetClone.querySelector(".gate-arch");
         if (cloneArch) {
             cloneArch.style.width = "calc(100% + 40px)";
-            cloneArch.style.margin = "0 -20px -68px";
+            cloneArch.style.margin = "0 -20px -82px";
             cloneArch.querySelectorAll(".arch-fill").forEach((el) => {
                 el.setAttribute("fill", activeTheme.accent);
                 el.style.fill = activeTheme.accent;
@@ -1668,11 +1706,11 @@ async function downloadMobilePdf() {
         const cloneTitle = sheetClone.querySelector(".sheet-client");
         if (cloneTitle) {
             cloneTitle.style.fontSize = "24px";
-            cloneTitle.style.lineHeight = "1.18";
+            cloneTitle.style.lineHeight = "1.2";
         }
         const cloneHeaderText = sheetClone.querySelector(".pv-header-text");
         if (cloneHeaderText) {
-            fitHeaderText(cloneHeaderText, 224, 26, 14);
+            fitHeaderText(cloneHeaderText, 224, 28, 14);
         }
         const cloneFinalPrice = sheetClone.querySelector("#pvPrice, .pv-price-val");
         if (cloneFinalPrice) {
